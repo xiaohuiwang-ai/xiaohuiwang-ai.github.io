@@ -1,0 +1,2445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Building a Physical Network AI Agent — Engineering Experience</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        .slides-container {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .slide {
+            display: none;
+            background: white;
+            border-radius: 12px;
+            padding: 80px 100px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+            width: 95vw;
+            height: 85vh;
+            overflow-y: auto;
+            animation: fadeIn 0.5s;
+        }
+
+        .slide.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        h1 {
+            font-size: 3.5em;
+            font-weight: 700;
+            color: #2c3e50;
+            margin-bottom: 0.5em;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+        }
+
+        h2 {
+            font-size: 2.8em;
+            font-weight: 700;
+            color: #34495e;
+            margin-bottom: 0.8em;
+        }
+
+        h3 {
+            font-size: 2em;
+            font-weight: 600;
+            color: #7f8c8d;
+            margin-bottom: 0.5em;
+        }
+
+        p {
+            font-size: 1.5em;
+            line-height: 1.8;
+            color: #2c3e50;
+            margin-bottom: 0.8em;
+        }
+
+        ul {
+            list-style: none;
+            margin: 1em 0;
+        }
+
+        li {
+            font-size: 1.4em;
+            line-height: 1.8;
+            color: #2c3e50;
+            margin: 0.5em 0;
+            padding-left: 1.5em;
+            position: relative;
+        }
+
+        li::before {
+            content: "▸";
+            color: #667eea;
+            font-weight: bold;
+            position: absolute;
+            left: 0;
+        }
+
+        code {
+            font-family: 'Monaco', 'Menlo', monospace;
+            background: #f8f9fa;
+            padding: 0.2em 0.5em;
+            border-radius: 3px;
+            color: #e74c3c;
+            font-size: 0.9em;
+        }
+
+        pre {
+            background: #2c3e50;
+            color: #ecf0f1;
+            padding: 1.5em;
+            border-radius: 8px;
+            font-size: 0.9em;
+            line-height: 1.6;
+            overflow-x: auto;
+            margin: 1em 0;
+        }
+
+        .problem {
+            background: #fff3cd;
+            border-left: 4px solid #ffc107;
+            padding: 1.5em;
+            margin: 1em 0;
+            border-radius: 4px;
+        }
+
+        .solution {
+            background: #d4edda;
+            border-left: 4px solid #28a745;
+            padding: 1.5em;
+            margin: 1em 0;
+            border-radius: 4px;
+        }
+
+        .highlight {
+            color: #e74c3c;
+            font-weight: 600;
+        }
+
+        .subtitle {
+            font-size: 1.5em;
+            color: #7f8c8d;
+            margin-top: 0.5em;
+        }
+
+        .author {
+            font-size: 1.2em;
+            color: #95a5a6;
+            margin-top: 2em;
+        }
+
+        .controls {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            display: flex;
+            gap: 15px;
+            z-index: 1000;
+        }
+
+        .controls button {
+            background: rgba(255,255,255,0.9);
+            border: none;
+            padding: 15px 25px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1.2em;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+            transition: all 0.3s;
+        }
+
+        .controls button:hover {
+            background: white;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.3);
+        }
+
+        .progress {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: rgba(0,0,0,0.2);
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: #667eea;
+            transition: width 0.3s;
+        }
+
+        .slide-number {
+            position: fixed;
+            bottom: 30px;
+            left: 30px;
+            color: white;
+            font-size: 1.2em;
+            background: rgba(0,0,0,0.3);
+            padding: 10px 20px;
+            border-radius: 8px;
+        }
+
+        /* 页码跳转输入框 */
+        .goto-box {
+            position: fixed;
+            top: 30px;
+            right: 30px;
+            background: rgba(255,255,255,0.95);
+            padding: 10px 15px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+            z-index: 1000;
+            font-size: 0.95em;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .goto-box input {
+            width: 50px;
+            padding: 6px 8px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 1em;
+            text-align: center;
+        }
+        .goto-box button {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.9em;
+        }
+        .goto-box button:hover { background: #5568d3; }
+
+        /* Claude Agent SDK 视频卡片 · YouTube 风格 */
+        .video-card {
+            width: 100%;
+            max-width: 880px;
+            margin: 0 auto 1.2em;
+        }
+        .video-thumb {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 16 / 9;
+            background: linear-gradient(135deg, #1a1a1a 0%, #2d2d2d 100%);
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            transition: all 0.3s;
+        }
+        .video-thumb:hover {
+            box-shadow: 0 15px 40px rgba(0,0,0,0.5);
+            transform: translateY(-3px);
+        }
+        .video-thumb:hover .yt-play-btn svg path:first-child {
+            fill: #ff0000;
+        }
+        .yt-play-btn {
+            transition: transform 0.3s;
+        }
+        .video-thumb:hover .yt-play-btn {
+            transform: scale(1.12);
+        }
+        .yt-thumb-title {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: linear-gradient(transparent, rgba(0,0,0,0.85));
+            color: #fff;
+            padding: 1.5em 1.2em 1em;
+            font-size: 1.3em;
+            line-height: 1.5;
+            text-align: left;
+        }
+        .video-fallback {
+            display: flex;
+            gap: 16px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-top: 0.6em;
+        }
+        .fb-btn {
+            display: inline-block;
+            padding: 12px 22px;
+            background: #667eea;
+            color: white;
+            text-decoration: none;
+            border-radius: 8px;
+            font-size: 1.05em;
+            font-weight: 500;
+            box-shadow: 0 3px 8px rgba(0,0,0,0.15);
+            transition: all 0.2s;
+        }
+        .fb-btn:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 12px rgba(0,0,0,0.25);
+        }
+        .fb-btn.yt {
+            background: #cc0000;
+        }
+        .fb-btn.yt:hover {
+            background: #aa0000;
+        }
+        .video-thumb video {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            background: #000;
+        }
+        /* 自渲染字幕叠加层 · 大字号防演讲场景看不清 */
+        .video-subtitle {
+            position: absolute;
+            left: 5%;
+            right: 5%;
+            bottom: 6%;
+            text-align: center;
+            font-size: 2.2em;
+            line-height: 1.4;
+            color: #fff;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.95), 0 0 8px rgba(0,0,0,0.85);
+            font-weight: 600;
+            pointer-events: none;
+            white-space: pre-line;
+        }
+        /* 自定义全屏按钮(右上角)· 替代 video 自带的全屏按钮 · 让字幕能跟进全屏 */
+        .video-fs-btn {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            width: 40px;
+            height: 40px;
+            background: rgba(0,0,0,0.55);
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.2s;
+            z-index: 10;
+        }
+        .video-fs-btn:hover {
+            background: rgba(0,0,0,0.85);
+        }
+        .video-fs-btn svg {
+            width: 22px;
+            height: 22px;
+            fill: #fff;
+        }
+        /* 全屏时字幕字号放大 · 屏幕变大字幕也跟着变大 */
+        .video-thumb:fullscreen { background: #000; }
+        .video-thumb:fullscreen .video-subtitle {
+            font-size: 3.2em;
+            bottom: 8%;
+        }
+
+        /* demo fallback badge · merged with the green "live demo" pill · click to play pre-recorded */
+        .demo-badge {
+            color: #00a86b;
+            border: 1px solid #00a86b;
+            border-radius: 4px;
+            padding: 1px 8px;
+            cursor: pointer;
+            transition: background 0.15s;
+            user-select: none;
+        }
+        .demo-badge:hover { background: rgba(0, 168, 107, 0.08); }
+        .demo-badge .demo-play { font-size: 0.75em; opacity: 0.6; margin-left: 0.3em; }
+    </style>
+</head>
+<body>
+    <div class="slides-container">
+        
+        <!-- Slide 1: Cover -->
+        <div class="slide active" style="position: relative; padding: 0;">
+            <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -58%); width: 90%; text-align: center;">
+                <h1 style="font-size: 3.6em; line-height: 1.2; margin: 0 0 0.6em 0;">Building a Physical<br>Network AI Agent</h1>
+                <p style="font-size: 1.9em; color: #4a5568; margin: 0; line-height: 1.4;">From OpenClaw to a Self-Built Agent — A Real-World Journey</p>
+            </div>
+            <div style="position: absolute; bottom: 90px; left: 80px;">
+                <p style="font-size: 1.5em; color: #2c3e50; margin: 0; line-height: 1.4; letter-spacing: 0.04em;">Network Architect</p>
+                <p style="font-size: 1.3em; color: #5a6268; margin: 0; line-height: 1.4;">A Chinese Cloud Provider · Physical Network Team</p>
+            </div>
+            <p style="position: absolute; bottom: 35px; left: 80px; right: 80px; font-size: 0.78em; color: #95a5a6; margin: 0;">© 2026, Physical Network Team. All rights reserved.</p>
+        </div>
+
+        <!-- Slide 2: Opening Hook · Claude Code 0% vs 17% -->
+        <div class="slide">
+            <h3 style="text-align: center; color: #000;">
+                <strong style="color: #d63031;">Question:</strong>
+                Why did Claude Code's context window jump from <span style="color: #d63031; font-weight: 800;">0%</span> to <span style="color: #d63031; font-weight: 800;">17%</span> after just one short message?
+            </h3>
+
+            <!-- Two-column terminal screenshots -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1em; margin-top: 0.9em;">
+
+                <!-- Left: Fresh start -->
+                <div>
+                    <p style="font-size: 0.9em; color: #5a6268; margin: 0 0 0.4em 0; font-weight: 600;">① Fresh start — no input yet</p>
+                    <pre style="background: #ffffff; color: #1a1a1a; border: 1px solid #e8e8e8; border-radius: 8px; padding: 0.9em 1.1em; font-size: 0.7em; line-height: 1.55; margin: 0; font-family: 'SF Mono', Menlo, Monaco, Consolas, monospace; white-space: pre; overflow-x: auto;">╭─── Claude Code v2.1.116 ────────────╮
+│                                     │
+│         Welcome back!               │
+│                                     │
+│           ▐▛███▜▌                   │
+│          ▝▜█████▛▘                  │
+│            ▘▘ ▝▝                    │
+│                                     │
+│  Haiku 4.5 · API Usage Billing      │
+│   ~/Downloads/ai-script/test        │
+│                                     │
+╰─────────────────────────────────────╯
+
+
+
+
+
+
+
+
+──────────────────────────────────────
+❯
+──────────────────────────────────────
+  <span style="color: #5fc4a8;">[Haiku 4.5]</span> <span style="color: #888;">│</span> <span style="color: #a89545;">test</span>
+  <span style="color: #888;">Context</span> <span style="color: #cccccc;">░░░░░░░░░░</span> <span style="color: #6cbf4f; font-weight: 700;">0%</span>
+  <span style="color: #888;">1 CLAUDE.md | 2 hooks</span>
+  <span style="color: #d96f96;">⏵⏵ bypass permissions on</span> <span style="color: #888;">(shift+tab to cycle)</span></pre>
+                </div>
+
+                <!-- Right: After "Hello" -->
+                <div>
+                    <p style="font-size: 0.9em; color: #5a6268; margin: 0 0 0.4em 0; font-weight: 600;">② Just said one message: "你好啊" (Hello)</p>
+                    <pre style="background: #ffffff; color: #1a1a1a; border: 1px solid #e8e8e8; border-radius: 8px; padding: 0.9em 1.1em; font-size: 0.7em; line-height: 1.55; margin: 0; font-family: 'SF Mono', Menlo, Monaco, Consolas, monospace; white-space: pre; overflow-x: auto;">╭─── Claude Code v2.1.116 ────────────╮
+│                                     │
+│         Welcome back!               │
+│                                     │
+│           ▐▛███▜▌                   │
+│          ▝▜█████▛▘                  │
+│            ▘▘ ▝▝                    │
+│                                     │
+│  Haiku 4.5 · API Usage Billing      │
+│   ~/Downloads/ai-script/test        │
+│                                     │
+╰─────────────────────────────────────╯
+
+❯ 你好啊
+
+<span style="color: #0070F3;">⏺</span> 你好呀！👋
+
+  有什么我可以帮助你的吗？是要继续之前的
+  项目工作，还是有新的任务？
+
+──────────────────────────────────────
+❯
+──────────────────────────────────────
+  <span style="color: #5fc4a8;">[Haiku 4.5]</span> <span style="color: #888;">│</span> <span style="color: #a89545;">test</span> <span style="color: #888;">│ ⏱️  &lt;1m</span>
+  <span style="color: #888;">Context</span> <span style="color: #6cbf4f;">██</span><span style="color: #cccccc;">░░░░░░░░</span> <span style="color: #d63031; font-weight: 700;">17%</span>
+  <span style="color: #888;">1 CLAUDE.md | 2 hooks</span>
+  <span style="color: #d96f96;">⏵⏵ bypass permissions on</span> <span style="color: #888;">(shift+tab to cycle)</span></pre>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Slide 3: Agenda -->
+        <div class="slide">
+            <h2>Today's Agenda</h2>
+            <ul>
+                <li>Why build our own Agent?</li>
+                <li>How we built our Agent</li>
+                <li>5 lessons learned</li>
+            </ul>
+        </div>
+
+        <!-- Slide 4: Part 1 cover -->
+        <div class="slide">
+            <h2>Part 1</h2>
+            <h1>Why build our own Agent?</h1>
+            <p class="subtitle">Pain points with OpenClaw</p>
+        </div>
+
+        <!-- Slide 5: Problem 1 -->
+        <div class="slide">
+            <h3>Problem 1: Chaotic Release Management</h3>
+            <div class="problem" style="padding: 1em 1.5em;">
+                <p><strong>Past 2 months: <span class="highlight" style="font-size: 1.5em;">76</span> releases — avg. 1.3 per day</strong></p>
+                <ul style="margin: 0.5em 0;">
+                    <li>Upgrades break the agent on startup</li>
+                    <li>Config wiped · MCP tools all dead</li>
+                    <li>Memory / persona lost</li>
+                    <li>Community sentiment: "stop upgrading"</li>
+                </ul>
+            </div>
+            <div style="background: white; padding: 1em; border-radius: 8px; border: 1px solid #dee2e6; margin-top: 1em;">
+                <canvas id="releaseChart" style="max-height: 260px; display: block; box-sizing: border-box; height: 150px; width: 1202px;" width="2404" height="300"></canvas>
+            </div>
+            <p style="font-size: 0.7em; color: #95a5a6; text-align: right; margin-top: 0.5em;">
+                Source: github.com/openclaw/openclaw/releases · 2026-04-01 ~ 2026-05-31
+            </p>
+        </div>
+
+        <!-- Slide 6: Problem 2 -->
+        <div class="slide">
+            <h3>Problem 2: Inflexible Context Management</h3>
+            <div class="problem">
+                <p><strong>Everything is crammed into one shared context</strong></p>
+                <ul>
+                    <li>Should an on-call lookup keep prior context?</li>
+                    <li>Should a follow-up troubleshooting session inherit it?</li>
+                    <li>Old workaround: one group chat per feature → explosion of group chats</li>
+                </ul>
+            </div>
+            <div style="background: #ffeaa7; padding: 1.2em; margin-top: 1em; border-radius: 8px; border-left: 4px solid #fdcb6e;">
+                <p style="font-size: 1.1em; margin-bottom: 0.5em;"><strong>📊 Measured in upstream Issue #9157:</strong></p>
+                <p style="font-size: 1.3em; color: #d63031; font-weight: 700;">
+                    "Workspace file injection wastes <span style="font-size: 1.4em;">93.5%</span> of token budget"
+                </p>
+                <p style="font-size: 0.95em; color: #2d3436; margin-top: 0.5em;">
+                    Every message re-injects ~35,600 tokens of static context
+                </p>
+                <p style="font-size: 0.75em; color: #636e72; margin-top: 0.5em; text-align: right;">
+                    <a href="https://github.com/openclaw/openclaw/issues/9157" target="_blank" style="color: #0066cc; text-decoration: none; border-bottom: 1px dashed #0066cc;">github.com/openclaw/openclaw/issues/9157 ↗</a>
+                </p>
+            </div>
+            <p style="margin-top: 1em; font-size: 0.95em; color: #2d3436;">
+                A single waste looks harmless — but <strong>× team size × usage frequency × full year</strong> = a runaway cost curve. <span class="highlight">For a team-wide tool, the unit economics have to add up.</span>
+            </p>
+        </div>
+
+        <!-- Slide 7: Problem 3 -->
+        <div class="slide">
+            <h3>Problem 3: Inflexible Model Switching</h3>
+            <div class="problem">
+                <p><strong>OpenClaw's model strategy = fixed primary + failover backup</strong></p>
+                <ul>
+                    <li>Configure one default model · every chat uses it</li>
+                    <li>Backup only triggers when primary fails</li>
+                    <li>Model switching is manual <code>/model</code> only · no per-task auto-routing</li>
+                    <li><strong>No way to orchestrate models by cost/complexity</strong> (cheap model for simple lookups · premium model for hard reasoning)</li>
+                </ul>
+            </div>
+            <div style="background: #f8d7da; padding: 1.2em; margin-top: 1em; border-radius: 8px; border-left: 4px solid #dc3545;">
+                <p style="font-size: 1.1em; margin-bottom: 0.5em;"><strong>🚨 Upstream Issue #50387:</strong></p>
+                <p style="font-size: 1em;">"Auto model routing by task type within a single channel"</p>
+                <p style="font-size: 1.3em; color: #d63031; font-weight: 700; margin-top: 0.5em;">
+                    Upstream answer: <span style="background: #d63031; color: white; padding: 0.1em 0.5em; border-radius: 4px;">closed as not planned</span>
+                </p>
+                <p style="font-size: 0.75em; color: #636e72; margin-top: 0.5em; text-align: right;">
+                    github.com/openclaw/openclaw/issues/50387
+                </p>
+            </div>
+        </div>
+
+        <!-- Slide 8: Problem 4 -->
+        <div class="slide">
+            <h3>Problem 4: Anthropic blocks third-party harnesses</h3>
+            <div class="problem">
+                <p><strong>From 2026-04-04 · official Anthropic notice:</strong></p>
+                <p style="font-size: 1.1em; color: #d63031; font-weight: 600; margin-top: 0.5em;">
+                    Claude subscription users can no longer use third-party harnesses like OpenClaw
+                </p>
+                <ul style="margin-top: 0.8em;">
+                    <li>Must switch to pay-as-you-go billing</li>
+                    <li>Anthropic gives a one-time credit as compensation</li>
+                    <li>OpenClaw's founder already moved to OpenAI</li>
+                </ul>
+            </div>
+            <div style="background: #f8d7da; padding: 1em; border-radius: 8px; margin-top: 1em; border-left: 4px solid #dc3545;">
+                <p style="font-size: 0.95em;"><strong>Hacker News thread:</strong></p>
+                <p style="font-size: 0.9em; font-style: italic; color: #2d3436; margin-top: 0.3em;">
+                    "this is about Anthropic subsidizing their own tools<br>to keep people on their platform"
+                </p>
+                <p style="font-size: 0.75em; color: #636e72; margin-top: 0.5em; text-align: right;">
+                    news.ycombinator.com/item?id=47633396 · TMTPost coverage
+                </p>
+            </div>
+            <div style="background: #fff3cd; padding: 0.8em; border-radius: 8px; margin-top: 0.8em; border-left: 4px solid #ffc107;">
+                <p style="font-size: 0.95em;">
+                    Root cause: OpenClaw injects huge context every turn · token consumption far exceeds the official Claude Code
+                </p>
+            </div>
+        </div>
+
+        <!-- Slide 9: Conclusion -->
+        <div class="slide">
+            <h3>Conclusion</h3>
+            <div class="solution">
+                <p><strong>OpenClaw is fine as a personal assistant</strong></p>
+                <p>A team-level production tool needs:</p>
+                <ul>
+                    <li>Stability (no daily crashing upgrades)</li>
+                    <li>Fine-grained context management (TTFT, tokens, accuracy)</li>
+                    <li>Flexible model orchestration (right model per task)</li>
+                </ul>
+            </div>
+            <p style="margin-top: 0.8em; font-size: 0.95em; color: #2d3436;">
+                Fine for one person — but <strong>scale it across a team, a business line, or the company</strong>, and the token-waste curve goes vertical.
+            </p>
+            <p style="margin-top: 0.8em; font-size: 1.3em;">→ Build our own Agent</p>
+        </div>
+
+        <!-- Slide 10: Part 2 cover -->
+        <div class="slide">
+            <h2>Part 2</h2>
+            <h1>How we built our Agent</h1>
+            <p class="subtitle">A self-built harness on top of the Claude Agent SDK</p>
+            <ul style="margin-top: 1.5em;">
+                <li>Tech stack</li>
+                <li>Architecture</li>
+                <li>Token optimization</li>
+            </ul>
+        </div>
+
+        <!-- Slide 11: What is Claude Agent SDK · Erik Schluntz 1-min clip -->
+        <div class="slide">
+            <h2 style="margin-bottom: 0.3em;">What is the Claude Agent SDK?</h2>
+            <p class="subtitle" style="margin-bottom: 1.2em;">Erik Schluntz · Anthropic team · 1-minute intro</p>
+
+            <div class="video-card" id="agent-sdk-video-card">
+                <!-- Click thumbnail to swap in native video -->
+                <div class="video-thumb" onclick="playAgentSdkVideo()">
+                    <div class="yt-play-btn">
+                        <svg width="68" height="48" viewBox="0 0 68 48">
+                            <path d="M66.52 7.74c-.78-2.93-2.49-5.41-5.42-6.19C55.79.13 34 0 34 0S12.21.13 6.9 1.55c-2.93.78-4.63 3.26-5.42 6.19C.06 13.05 0 24 0 24s.06 10.95 1.48 16.26c.78 2.93 2.49 5.41 5.42 6.19C12.21 47.87 34 48 34 48s21.79-.13 27.1-1.55c2.93-.78 4.64-3.26 5.42-6.19C67.94 34.95 68 24 68 24s-.06-10.95-1.48-16.26z" fill="#f00"/>
+                            <path d="M45 24L27 14v20" fill="#fff"/>
+                        </svg>
+                    </div>
+                    <div class="yt-thumb-title">
+                        ▶ Claude Agent SDK · Erik Schluntz<br>
+                        <span style="font-size: 0.75em; opacity: 0.85;">Click to play local clip (Chinese subtitles)</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="video-fallback">
+                <a class="fb-btn" href="https://www.youtube.com/watch?v=uhJJgc-0iTQ&t=199s" target="_blank">▶ Watch on YouTube · Erik Schluntz intro</a>
+                <a class="fb-btn yt" href="https://www.youtube.com/watch?v=uhJJgc-0iTQ&t=199s" target="_blank">🔗 Jump to YouTube · 3:19-4:59</a>
+            </div>
+
+            <!-- Chinese subtitles · inline to avoid file:// CORS -->
+            <script type="text/plain" id="agent-sdk-zh-vtt">
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:02.000
+- 对,如果你是开发者
+
+2
+00:00:02.000 --> 00:00:04.340
+正在用 Claude 构建 agent
+
+3
+00:00:04.340 --> 00:00:06.170
+我们最近看到一个东西非常受欢迎
+
+4
+00:00:06.170 --> 00:00:07.790
+就是 Claude Code SDK
+
+5
+00:00:07.790 --> 00:00:09.170
+能不能给我们讲讲它是什么
+
+6
+00:00:09.170 --> 00:00:11.900
+以及你看到开发者们是怎么用它的?
+
+7
+00:00:11.900 --> 00:00:13.820
+- 好,我们对开发者们
+
+8
+00:00:13.820 --> 00:00:15.410
+使用 Claude Code SDK 这件事感到非常兴奋
+
+9
+00:00:15.410 --> 00:00:18.470
+这个东西在以前是这样的:
+
+10
+00:00:18.470 --> 00:00:21.590
+如果你想构建一个编程 agent,或者任何 agent
+
+11
+00:00:21.590 --> 00:00:23.990
+你都得从零开始
+
+12
+00:00:23.990 --> 00:00:26.360
+就只有一个 API 端点
+
+13
+00:00:26.360 --> 00:00:29.180
+你得自己写循环,自己造全部工具
+
+14
+00:00:29.180 --> 00:00:31.190
+自己实现工具的执行
+
+15
+00:00:31.190 --> 00:00:34.520
+处理文件交互,处理 MCP 交互
+
+16
+00:00:34.520 --> 00:00:37.940
+而我们其实已经把这一切都内置在 Claude Code 里了
+
+17
+00:00:37.940 --> 00:00:39.590
+尽管它叫 Claude Code
+
+18
+00:00:39.590 --> 00:00:42.290
+但 Claude Code 本质上是一个通用 agent
+
+19
+00:00:42.290 --> 00:00:44.030
+只不过它最常被用来做编程
+
+20
+00:00:44.030 --> 00:00:47.480
+我们现在鼓励大量开发者
+
+21
+00:00:47.480 --> 00:00:49.580
+把这个 SDK 作为他们自己 agent 循环的核心
+
+22
+00:00:49.580 --> 00:00:52.040
+这样他们就不用花很多时间
+
+23
+00:00:52.040 --> 00:00:55.400
+重新发明轮子,而我们已经花了大量时间
+
+24
+00:00:55.400 --> 00:00:58.190
+把这个核心 agent 循环打磨得非常完善
+
+25
+00:00:58.190 --> 00:01:00.050
+开发者可以直接用
+
+26
+00:01:00.050 --> 00:01:02.150
+然后只需要补上他们自己的工具
+
+27
+00:01:02.150 --> 00:01:04.460
+用来实现自己业务的逻辑
+
+28
+00:01:04.460 --> 00:01:06.680
+或者通过 MCP 接入他们需要的能力
+
+29
+00:01:06.680 --> 00:01:09.020
+- 对,所以它提供了一种可定制性
+
+30
+00:01:09.020 --> 00:01:11.600
+让你可以把编程相关的部分剥离掉
+
+31
+00:01:11.600 --> 00:01:12.433
+- 没错
+- 然后
+
+32
+00:01:12.433 --> 00:01:15.080
+放入任何你需要的 prompt 或工具
+
+33
+00:01:15.080 --> 00:01:17.120
+它们正好可以嵌入到这个脚手架里
+
+34
+00:01:17.120 --> 00:01:18.740
+- 是的,我觉得人们
+
+35
+00:01:18.740 --> 00:01:20.840
+用 Claude Code 做的事情五花八门
+
+36
+00:01:20.840 --> 00:01:23.450
+我自己用 Claude Code 做过最奇怪的一件事
+
+37
+00:01:23.450 --> 00:01:25.400
+是让它帮我规划了一次约会
+
+38
+00:01:25.400 --> 00:01:27.200
+我让它做了一堆网络搜索
+
+39
+00:01:27.200 --> 00:01:29.480
+帮我找了附近有意思的活动和餐厅
+
+40
+00:01:29.480 --> 00:01:32.660
+完全跟代码无关,但它工具齐全
+
+41
+00:01:32.660 --> 00:01:33.500
+- 那次约会怎么样?
+
+42
+00:01:33.500 --> 00:01:34.760
+- 挺不错的
+
+43
+00:01:34.760 --> 00:01:36.200
+非常好
+- Claude 干得好?
+
+44
+00:01:36.200 --> 00:01:37.310
+- 是的,去了 Filoli Gardens
+
+45
+00:01:37.310 --> 00:01:38.690
+然后附近一家中餐馆
+
+46
+00:01:38.690 --> 00:01:40.000
+- 哇,可以
+- Claude 干得不错
+            </script>
+        </div>
+
+        <!-- Slide 12: Tech stack -->
+        <div class="slide">
+            <h3>Tech stack</h3>
+            <div class="solution">
+                <p><strong>Built on the Claude Agent SDK</strong></p>
+                <ul>
+                    <li>Anthropic ships the Claude Agent SDK + Claude Code</li>
+                    <li>Claude Code is a reference implementation of the SDK</li>
+                    <li>We use the SDK directly to build our own harness</li>
+                </ul>
+            </div>
+            <div style="background: #fff3cd; padding: 1em 1.5em; border-radius: 8px; margin-top: 1em; border-left: 4px solid #ffc107;">
+                <p style="font-size: 1em; margin-bottom: 0.4em;">
+                    <strong>🏛 Industry consensus: build your own harness · don't depend on a vendor-built one</strong>
+                </p>
+                <ul style="margin: 0.3em 0; font-size: 0.92em; line-height: 1.7;">
+                    <li>
+                        <strong>Anthropic</strong> · <a href="https://code.claude.com/docs/en/agent-sdk/overview" target="_blank" style="color: #0066cc; text-decoration: none; border-bottom: 1px dashed #0066cc;">Claude Agent SDK ↗</a>
+                        <span style="color: #5a6268;">— SDK as foundation · explicitly encourages self-built harness</span>
+                    </li>
+                    <li>
+                        <strong>OpenAI</strong> · <a href="https://developers.openai.com/api/docs/guides/agents" target="_blank" style="color: #0066cc; text-decoration: none; border-bottom: 1px dashed #0066cc;">Agents SDK ↗</a>
+                        <span style="color: #5a6268;">— "the application owns the orchestration"</span>
+                    </li>
+                    <li>
+                        <strong>Google</strong> · <a href="https://adk.dev/agents/" target="_blank" style="color: #0066cc; text-decoration: none; border-bottom: 1px dashed #0066cc;">Agent Development Kit (ADK) ↗</a>
+                        <span style="color: #5a6268;">— polyglot · model-agnostic (Gemini/Claude/...)</span>
+                    </li>
+                    <li>
+                        <strong>AWS</strong> · <a href="https://strandsagents.com/" target="_blank" style="color: #0066cc; text-decoration: none; border-bottom: 1px dashed #0066cc;">Strands Agents SDK ↗</a>
+                        <span style="color: #5a6268;">— officially positioned as "open source agent harness SDK"</span>
+                    </li>
+                </ul>
+                <p style="font-size: 0.92em; margin-top: 0.5em; color: #2c3e50; line-height: 1.6;">
+                    <strong>→ All four major AI vendors ship SDKs · none ship a finished general-purpose harness</strong><br>
+                    <span style="color: #5a6268;">OpenClaw is a community-built turnkey harness — the opposite of what vendors recommend</span></p>
+            </div>
+        </div>
+
+        <style>
+            .arch-flow { max-width: 680px; margin: 0.3em auto 0; }
+            .arch-box { background: #f4f5fc; border-radius: 14px; padding: 0.7em 1.1em; text-align: center; }
+            .arch-box .bt { display: block; font-weight: 700; color: #2c3e50; font-size: 1.5em; line-height: 1.4; }
+            .arch-box .bl { display: block; color: #6b7280; font-size: 1.1em; line-height: 1.6; }
+            .arch-arrow { text-align: center; color: #b9bff0; font-size: 1.6em; line-height: 1; margin: 0.1em 0; }
+            .arch-title-badge { display: inline-flex; align-items: center; gap: 0.35em; }
+            .arch-title-badge .num { display: inline-flex; align-items: center; justify-content: center; width: 1.1em; height: 1.1em; border-radius: 50%; background: #667eea; color: #fff; font-size: 0.85em; }
+            .func-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8em; max-width: 680px; margin: 0.5em auto 0; }
+            .arch-pill { background: #f4f5fc; border-radius: 999px; padding: 0.7em 1.3em; font-size: 1.5em; font-weight: 600; color: #2c3e50; display: flex; align-items: center; gap: 0.6em; }
+            .arch-note { font-size: 1.2em; color: #8b93a7; text-align: center; line-height: 1.6; margin-top: 0.6em; }
+        </style>
+
+        <!-- Slide 13: Architecture · Tech stack diagram -->
+        <div class="slide">
+            <h3><span class="arch-title-badge">Architecture · <span class="num">1</span> · Tech stack</span></h3>
+            <div class="arch-flow">
+                <div class="arch-box"><span class="bt">User layer</span><span class="bl">WeCom / Lark / Telegram / Web</span></div>
+                <div class="arch-arrow">↓</div>
+                <div class="arch-box"><span class="bt">Self-built harness</span><span class="bl">gateway / views　·　context / sticky　·　security / rate limit / logs</span></div>
+                <div class="arch-arrow">↓</div>
+                <div class="arch-box"><span class="bt">Claude Agent SDK</span><span class="bl">Anthropic official · orchestration interface</span></div>
+                <div class="arch-arrow">↓</div>
+                <div class="arch-box"><span class="bt">Claude Code</span><span class="bl">SDK internals · actually drives model chats</span></div>
+                <div class="arch-arrow">↓</div>
+                <div class="arch-box"><span class="bt">Model layer</span><span class="bl">Anthropic / Google / OpenAI / Deepseek / GLM ....</span></div>
+            </div>
+        </div>
+
+        <!-- Slide 14: Architecture · Message flow -->
+        <div class="slide">
+            <h3><span class="arch-title-badge">Architecture · <span class="num">2</span> · Message flow</span></h3>
+            <div class="arch-flow">
+                <div class="arch-box"><span class="bt">WeCom message</span></div>
+                <div class="arch-arrow">↓</div>
+                <div class="arch-box"><span class="bt">Entry layer (Pre-LLM)</span><span class="bl">help / stop / exit　·　hardcoded · millisecond response</span></div>
+                <div class="arch-arrow">↓</div>
+                <div class="arch-box"><span class="bt">Gateway layer (LLM intent routing)</span><span class="bl">intent classification　·　sticky view detection</span></div>
+                <div class="arch-arrow">↓</div>
+                <div class="arch-box"><span class="bt">View layer (isolated contexts)</span><div style="display: inline-block; text-align: left;"><span class="bl"><strong>On-call lookup</strong>: cheap model + no context retention + one-shot</span><span class="bl"><strong>Troubleshooting</strong>: cheap model + 24h context + 30 min keep-alive</span><span class="bl"><strong>Plan review</strong>: premium model (thinking on) + no retention + 1st + 2nd pass</span></div></div>
+            </div>
+        </div>
+
+        <!-- Slide 15: Architecture · Business views -->
+        <div class="slide">
+            <h3><span class="arch-title-badge">Architecture · <span class="num">3</span> · Business views</span></h3>
+            <div class="func-grid">
+                <div class="arch-pill">⏰<span>On-call lookup</span></div>
+                <div class="arch-pill">🔧<span>Troubleshooting</span></div>
+                <div class="arch-pill">📝<span>Plan review</span></div>
+                <div class="arch-pill">📅<span>Change approval</span></div>
+                <div class="arch-pill">🚨<span>Alert subscription</span></div>
+                <div class="arch-pill">💬<span>Chitchat</span></div>
+            </div>
+            <p class="arch-note">......</p>
+            <p class="arch-note">Each view orchestrated independently: own prompt · own tools · own model · own context</p>
+        </div>
+
+        <!-- Slide 16: Token optimization (Part 2 sub-title) -->
+        <div class="slide">
+            <h3>Token Optimization</h3>
+            <p style="margin-top: 0.4em; color: #5a6268;">Every token you save is money.</p>
+        </div>
+
+        <!-- Slide 17: OpenClaw's token waste · 4 sources (measured 2026-06-03 on latest528) -->
+        <div class="slide">
+            <h3>How OpenClaw burns tokens</h3>
+            <p style="font-size: 0.9em; color: #5a6268; margin: -0.1em 0 0.7em;">
+                The waste isn't in one place — <strong>4 LLM request fields all burn at the same time</strong>.
+            </p>
+
+            <!-- Top stats card (measured in clean latest528 env) -->
+            <div style="background: #ffeaa7; padding: 0.8em 1.2em; border-radius: 8px; border-left: 4px solid #fdcb6e; margin-bottom: 0.9em;">
+                <p style="margin: 0; font-size: 1.02em;"><strong>OpenClaw 2026.5.28 clean env (empty ~/.claude/skills/) · single "Hello" message — measured</strong></p>
+                <p style="margin: 0.15em 0 0.2em; font-size: 1.45em; color: #d63031; font-weight: 700;">22,847 tokens　·　signal-to-noise ratio <span style="font-size: 1.1em;">0.08%</span></p>
+                <p style="margin: 0; font-size: 0.82em; color: #2d3436;">99.92% is OpenClaw default behavior — not your skills, not your config.　<a href="https://github.com/openclaw/openclaw/issues/9157" target="_blank" style="color: #0066cc; text-decoration: none; border-bottom: 1px dashed #0066cc; font-size: 0.92em;">Upstream Issue #9157 ↗</a></p>
+                <p style="margin: 0.4em 0 0; font-size: 0.78em; color: #5a6268;">📟 Command: <code style="background: #fff; padding: 1px 6px; border-radius: 3px; font-size: 0.95em;">bash scripts/oc_demo.sh -new "Hello"</code>　<span style="color: #00a86b;">→ Full breakdown + live demo on <strong>Slide 20</strong></span></p>
+            </div>
+
+            <!-- 4 indictment cards -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.7em;">
+                <div style="background: #fdecea; border-radius: 8px; padding: 0.7em 0.9em; border-left: 4px solid #0070f3;">
+                    <p style="margin: 0; font-weight: 700; color: #0070f3; font-size: 1em;">① <code style="background: #fff; color: #0070f3; font-size: 0.85em;">system</code> burn · workspace injection</p>
+                    <p style="margin: 0.25em 0 0; font-size: 0.9em; color: #2d3436;">OpenClaw auto-injects 7 "persona memory" markdown files on startup (AGENTS/SOUL/TOOLS/IDENTITY/USER/HEARTBEAT/BOOTSTRAP) — <strong>~7,500 tokens · 33%</strong></p>
+                </div>
+                <div style="background: #fdecea; border-radius: 8px; padding: 0.7em 0.9em; border-left: 4px solid #00875a;">
+                    <p style="margin: 0; font-weight: 700; color: #00875a; font-size: 1em;">② <code style="background: #fff; color: #00875a; font-size: 0.85em;">system</code> burn · framework header + tools + skills</p>
+                    <p style="margin: 0.25em 0 0; font-size: 0.9em; color: #2d3436;">OpenClaw ships 33 tool schemas + 22 skill indices + generic Agent behavior rules — <strong>~15,000 tokens · 66%</strong></p>
+                </div>
+                <div style="background: #fdecea; border-radius: 8px; padding: 0.7em 0.9em; border-left: 4px solid #d63031;">
+                    <p style="margin: 0; font-weight: 700; color: #d63031; font-size: 1em;">③ <code style="background: #fff; color: #d63031; font-size: 0.85em;">messages</code> burn · "factory tax" is always on</p>
+                    <p style="margin: 0.25em 0 0; font-size: 0.9em; color: #2d3436;">OpenClaw has auto-compaction as a fallback, but by default <strong>reserves 20K tokens for the current turn</strong> — baseline 23K + reserve 20K = <strong>43K factory tax</strong>, occupying <strong>21%</strong> of the 200K window. Every turn burns the baseline.</p>
+                </div>
+                <div style="background: #fdecea; border-radius: 8px; padding: 0.7em 0.9em; border-left: 4px solid #b8860b;">
+                    <p style="margin: 0; font-weight: 700; color: #b8860b; font-size: 1em;">④ <code style="background: #fff; color: #b8860b; font-size: 0.85em;">model</code> burn · max unit price</p>
+                    <p style="margin: 0.25em 0 0; font-size: 0.9em; color: #2d3436;">Even a simple lookup goes straight to the default top-tier model — <strong>no cheap-model routing by task complexity</strong>. Per-token price is always max.</p>
+                </div>
+            </div>
+
+            <p style="margin-top: 0.9em; font-size: 0.95em; color: #2d3436;">
+                <strong>① + ② = 99.92%</strong> (workspace injection + framework header) · this is the out-of-the-box default behavior with no user config. Add ③ ever-present factory tax + ④ price doesn't adapt, and <span class="highlight">a single waste looks harmless — but × team size × usage frequency × full year, you get exponential blowup</span>.
+            </p>
+            <p style="margin-top: 0.5em; font-size: 0.78em; color: #7f8c8d; font-style: italic;">
+                ※ Not just OpenClaw. On 2026-05-31, Hermes Agent was publicly called out by developers for the same pattern — "100+ skills pre-installed by default, all skill names and descriptions injected into context". A systemic problem of the generic harness paradigm. <a href="https://mp.weixin.qq.com/s/NCLEQiaXjQKjnZ29VUWy2g" target="_blank" style="color: #0066cc; text-decoration: none; border-bottom: 1px dashed #0066cc;">Source ↗</a>
+            </p>
+        </div>
+
+        <!-- Slide 18: Setup · What does an LLM request actually look like? -->
+        <div class="slide">
+            <h3>What do these 4 LLM request fields actually contain?</h3>
+            <div style="display: flex; gap: 1.2em; align-items: stretch;">
+
+                <!-- Left: 4-field overview -->
+                <div style="flex: 1.1; background: #f1f3f5; border-radius: 8px; padding: 0.9em 1.1em;">
+                    <p style="margin: 0 0 0.6em; font-weight: 700; color: #495057; font-size: 1.05em;">API request structure</p>
+                    <table style="width: 100%; font-size: 0.92em; border-collapse: collapse;">
+                        <tbody>
+                        <tr style="border-bottom: 1px solid #dee2e6;">
+                            <td style="padding: 0.5em 0.4em; font-weight: 700; color: #0070f3; width: 9.5em;"><code style="background: #fff; color: #0070f3;">system</code> <span style="font-weight: 400; color: #7f8c8d; font-size: 0.85em;">(system prompt)</span></td>
+                            <td style="padding: 0.5em 0.4em;">A text blob: who you are, what rules to follow, what format to output</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid #dee2e6;">
+                            <td style="padding: 0.5em 0.4em; font-weight: 700; color: #00875a;"><code style="background: #fff; color: #00875a;">tools</code></td>
+                            <td style="padding: 0.5em 0.4em;">Array of tool schemas (one per tool)</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid #dee2e6;">
+                            <td style="padding: 0.5em 0.4em; font-weight: 700; color: #d63031;"><code style="background: #fff; color: #d63031;">messages</code></td>
+                            <td style="padding: 0.5em 0.4em;">User input + conversation history</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 0.5em 0.4em; font-weight: 700; color: #b8860b;"><code style="background: #fff; color: #b8860b;">model</code></td>
+                            <td style="padding: 0.5em 0.4em;">Which model to use (Deepseek-v4-flash / Sonnet ...)</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                    <p style="margin: 0.7em 0 0; font-size: 0.85em; color: #7f8c8d;">
+                        The first 3 fields are billed by token → they affect <strong>volume</strong>; <code style="font-size: 0.92em;">model</code> field decides <strong>unit price</strong>. <strong>Volume × price = total cost.</strong>
+                    </p>
+                </div>
+
+                <!-- Right: system prompt anatomy -->
+                <div style="flex: 1; background: #e7f1ff; border-radius: 8px; padding: 0.9em 1.1em; border-left: 4px solid #0070f3;">
+                    <p style="margin: 0 0 0.6em; font-weight: 700; color: #0070f3; font-size: 1.05em;">Unpacking the <code style="background: #fff; color: #0070f3;">system</code> field</p>
+                    <div style="background: #fff; border-radius: 6px; padding: 0.7em 0.9em; margin-bottom: 0.6em;">
+                        <p style="margin: 0; font-size: 0.92em; color: #d63031; font-weight: 700;">① SDK built-in preset</p>
+                        <p style="margin: 0.15em 0 0; font-size: 0.85em; color: #5a6268;">"Generic Agent operating manual"<br><span style="color: #d63031; font-weight: 700;">~19,000 tokens</span> · overkill for simple lookups</p>
+                    </div>
+                    <div style="background: #fff; border-radius: 6px; padding: 0.7em 0.9em;">
+                        <p style="margin: 0; font-size: 0.92em; color: #00875a; font-weight: 700;">② Our own business rules</p>
+                        <p style="margin: 0.15em 0 0; font-size: 0.85em; color: #5a6268;">"You are the on-call view, only call tool X..."<br><span style="color: #00875a; font-weight: 700;">~hundreds of tokens</span> · one per view</p>
+                    </div>
+                    <p style="margin: 0.7em 0 0; font-size: 0.85em; color: #5a6268;">
+                        <strong>FULL mode</strong> = ① + ②　 <strong>LEAN mode</strong> = only ②
+                    </p>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Slide 19: 5 steps to save tokens -->
+        <div class="slide">
+            <h3>5 Steps Our Harness Uses to Cut Tokens</h3>
+            <div class="solution">
+                <ul style="line-height: 1.9;">
+                    <li><strong>Step 1 — Trim the system prompt</strong>&nbsp;— drop the vendor preset; tighten task-specific descriptions</li>
+                    <li><strong>Step 2 — Inject tools on demand</strong>&nbsp;— each view ships only its own tool schemas</li>
+                    <li><strong>Step 3 — Isolate contexts</strong> — every view has its own context · no shared pile · no cross-feature pollution</li>
+                    <li><strong>Step 4 — One-shot queries don't carry history</strong> — on-call / lookup-style views run fresh each turn · no resume</li>
+                    <li><strong>Step 5 — Route models by task</strong> — cheap model for simple tasks · premium model for hard ones · Right model for the right task</li></ul></div>
+        </div>
+
+        <!-- Slide 20: LEAN preset detail -->
+        <div class="slide">
+            <h3>Step 1: Trim the system prompt (preset)</h3>
+            <p style="font-size: 0.82em; color: #7f8c8d; margin: -0.3em 0 0.8em;">
+                Note: <strong>preset is an official Claude Agent SDK mechanism</strong>; under the hood there is only one official <code>claude_code</code> preset. <strong>FULL / LEAN</strong> represent two strategies of "use vs skip" that vendor preset.
+            </p>
+            <div class="solution">
+                <p><strong>The whole difference: whether or not to include that vendor system header</strong></p>
+                <ul>
+                    <li><strong>FULL</strong>: includes Claude Code's official system header · <span class="highlight">~19,000 extra tokens per request</span> (generic manual — overkill for simple lookups)</li>
+                    <li><strong>LEAN</strong>: <span class="highlight">skips it</span> · replaced by a minimal custom rule set (identity + tools + output)</li>
+                </ul>
+            </div>
+            <div style="background: #f1f3f5; border-radius: 8px; padding: 1em 1.3em; margin-top: 1em; border-left: 4px solid #495057;">
+                <p style="margin: 0; font-size: 1.05em;"><strong>Why can't OpenClaw do this?</strong></p>
+                <p style="margin: 0.3em 0 0; font-size: 0.95em; color: #2d3436;">Its injection is hard-wired in the harness — users can't change it. <span class="highlight">Trimming is a control you only get with a self-built harness.</span></p>
+            </div>
+            <p style="margin-top: 1.2em; font-size: 1.05em;">Simple tasks don't need the full generic-agent context — <strong>Right context for the right task</strong>.</p>
+            <div style="margin-top: 1em; padding: 0.6em 0.9em; background: #f8f9fa; border-left: 4px solid #667eea; border-radius: 6px; font-size: 0.7em; line-height: 1.55; color: #2d3436;">
+                <p style="margin: 0 0 0.3em;">📖 <strong>Vendor system header reference:</strong>　<a href="https://code.claude.com/docs/en/agent-sdk/modifying-system-prompts" target="_blank" style="color: #0066cc; text-decoration: none; border-bottom: 1px dashed #0066cc;">Claude Agent SDK official docs ↗</a></p>
+                <p style="margin: 0; color: #5a6268;"><code>claude_code</code> preset = the <strong>full system prompt</strong> that the Claude Code CLI uses, with:</p>
+                <ul style="margin: 0.25em 0 0 0; padding-left: 1.3em; color: #5a6268;">
+                    <li><strong>tool usage instructions</strong></li>
+                    <li><strong>code style and formatting guidelines</strong></li>
+                    <li><strong>response tone and verbosity rules</strong></li>
+                    <li><strong>security and safety instructions</strong></li>
+                    <li><strong>context about working directory and environment</strong></li>
+                </ul>
+                <p style="margin: 0.4em 0 0; color: #5a6268;">→ Keep FULL for views that need heavy tool orchestration + deep reasoning (e.g. plan review); go LEAN + precise hints for simple lookups.</p>
+            </div>
+        </div>
+
+        <!-- Slide 21: A/B test · single "Hello" -->
+        <div class="slide">
+            <h3>Step 1: Real test — one "Hello" message　<span class="demo-badge" style="font-size: 0.6em;" onclick="playDemo('reference/demo-videos/p21-hello.mp4')" title="click to play pre-recorded demo">live demo<span class="demo-play">▶</span></span></h3>
+            <p style="font-size: 0.9em; color: #5a6268; margin-bottom: 0.5em;">
+                OpenClaw acknowledged this in Feb (Issue #9157, opened 2026-02, closed-fixed, claimed first message down to 8,260). But <strong>latest stable 2026.5.28</strong>, clean config, fresh session — measured:
+            </p>
+            <div style="display: flex; gap: 1em; margin-top: 0.3em;">
+                <div style="flex: 1; background: #fff3cd; border-radius: 8px; padding: 0.8em 1.2em; border-left: 4px solid #d63031;">
+                    <p style="font-size: 1em; margin-bottom: 0.2em;"><strong>OpenClaw</strong> · workspace injection</p>
+                    <p style="font-size: 1.5em; font-weight: 700; color: #d63031; margin: 0;">22,000 + tokens</p>
+                </div>
+                <div style="flex: 1; background: #e8f5e9; border-radius: 8px; padding: 0.8em 1.2em; border-left: 4px solid #00a86b;">
+                    <p style="font-size: 1em; margin-bottom: 0.2em;"><strong>Self-built Agent (LEAN)</strong> · chitchat view</p>
+                    <p style="font-size: 1.5em; font-weight: 700; color: #00a86b; margin: 0;">3,600 + tokens</p>
+                </div>
+            </div>
+
+            <p style="margin-top: 0.9em; font-size: 0.9em; color: #7f8c8d;">Sample data:</p>
+            <div style="display: flex; gap: 1em; margin-top: 0.3em;">
+                <pre style="flex: 1; font-size: 0.48em; line-height: 1.4; margin: 0; overflow-x: auto; background: #ffffff; color: #1a1a1a; border: 1px solid #e8e8e8; border-radius: 8px; padding: 0.8em 1em;">$ bash scripts/oc_demo.sh -new "你好"
+
+🦞 OpenClaw 2026.5.28 干净环境实测「你好」· 出厂自带 token 拆解
+
+  promptTokens = 22,856 token
+  System Prompt 31,893 字符 (≈ 9,702 token)
+     ├ 项目上下文(角色记忆): 14,075 字符 (≈ 4,281 token)
+     └ 通用 Agent 行为规则:  17,818 字符 (≈ 5,420 token)
+
+  ① workspace 7 个 .md · 14,075 字符 ≈ 4,281 token
+     AGENTS.md   8,048  SOUL.md      1,797
+     BOOTSTRAP   1,510  TOOLS.md       910
+     IDENTITY      693  USER.md        534
+     HEARTBEAT     151
+  ② Tool Schema 33 个  · 36,476 字符 ≈ 11,096 token
+     cron  7,359  message  5,929  browser 3,234
+     image_generate 2,264   video_generate 2,042 ...
+  ③ Skill 索引  22 个  · 6,761 字符 ≈ 2,056 token
+     browser-automation  taskflow  obsidian
+     weather  meme-maker  peekaboo  clawhub ...
+
+  ★ ①+②+③ = 17,433 + 通用 Agent 5,420 ≈ promptTokens 22,856 ✓</pre>
+                <pre style="flex: 1; font-size: 0.6em; line-height: 1.5; margin: 0; background: #ffffff; color: #1a1a1a; border: 1px solid #e8e8e8; border-radius: 8px; padding: 0.8em 1em;">企微 → agent-bot：你好
+
+💬 闲聊视图#
+你好！发 help 看完整清单 👋
+
+[网关层] glm-5-turbo · 18↑ / 77↓ tokens · ¥0.0018
+[功能层] glm-5-turbo · 3K↑ / 59↓ tokens · ¥0.0197
+📊 Context 3% · 健康</pre>
+            </div>
+
+            <div style="background: #fdecea; border-radius: 8px; padding: 0.7em 1.2em; margin-top: 0.9em; border-left: 4px solid #d63031;">
+                <p style="margin: 0; font-size: 0.95em;">
+                    <strong>Both sides just return a 1-2 line greeting</strong>, but input differs by ~6×. The extra ~20K tokens OpenClaw burns <span class="highlight">don't buy you a better answer — it's pure architectural waste</span>.
+                    <br>The latest version measured at 23K — still not the 8,260 they claimed.
+                </p>
+            </div>
+        </div>
+
+        <!-- Slide 22: Step 2 · Inject tools on demand -->
+        <div class="slide">
+            <h3>Step 2: Inject tools on demand — let the LLM pick or pre-pick for it?</h3>
+            <p style="font-size: 0.88em; color: #5a6268; margin: -0.2em 0 0.8em;">
+                Same query "Who is on-call now?", same Deepseek-v4-flash — two agent design paradigms compared with real measurements　<span class="demo-badge" style="font-size: 0.85em;" onclick="playDemo('reference/demo-videos/p22-tool-routing.mp4')" title="click to play pre-recorded demo">live demo<span class="demo-play">▶</span></span>
+            </p>
+            <div style="display: flex; gap: 1em; align-items: stretch;">
+
+                <!-- Col 1: full-injection paradigm -->
+                <div style="flex: 1; background: #fdecea; border-radius: 8px; border-top: 4px solid #d63031; padding: 0.7em 1em;">
+                    <p style="margin: 0; font-weight: 700; color: #d63031;">/pz — Inject all tools · LLM picks</p>
+                    <p style="margin: 0.1em 0 0.4em; font-size: 0.82em; color: #5a6268;">
+                        <code style="font-size: 0.85em;">tools: []</code> → 42 NRC tools auto-mounted<br>
+                        LLM sees 46 schemas · decides which to call
+                    </p>
+                    <table style="width: 100%; font-size: 0.92em; border-collapse: collapse;">
+                        <tbody>
+                        <tr><td style="padding: 0.25em 0;">tool schemas</td><td style="text-align: right; color: #d63031; font-weight: 700;">46</td></tr>
+                        <tr><td style="padding: 0.25em 0;">LLM turns</td><td style="text-align: right;">4</td></tr>
+                        <tr><td style="padding: 0.25em 0;">actual tool calls</td><td style="text-align: right;">3</td></tr>
+                        <tr><td style="padding: 0.25em 0;">input tokens</td><td style="text-align: right; color: #d63031; font-weight: 700;">20,245</td></tr>
+                        <tr><td style="padding: 0.25em 0;">response time</td><td style="text-align: right;">18.1 s</td></tr>
+                        <tr><td style="padding: 0.25em 0;">cost per call</td><td style="text-align: right; color: #d63031; font-weight: 700;">$0.0826</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Col 2: pre-picked paradigm -->
+                <div style="flex: 1; background: #e8f5e9; border-radius: 8px; border-top: 4px solid #00a86b; padding: 0.7em 1em;">
+                    <p style="margin: 0; font-weight: 700; color: #00875a;">/zb — On-demand injection · harness pre-picks</p>
+                    <p style="margin: 0.1em 0 0.4em; font-size: 0.82em; color: #5a6268;">
+                        <code style="font-size: 0.85em;">tools: [query_duty_schedule, ...]</code><br>
+                        At routing time the harness already picked the tool set
+                    </p>
+                    <table style="width: 100%; font-size: 0.92em; border-collapse: collapse;">
+                        <tbody>
+                        <tr><td style="padding: 0.25em 0;">tool schemas</td><td style="text-align: right; color: #00875a; font-weight: 700;">5</td></tr>
+                        <tr><td style="padding: 0.25em 0;">LLM turns</td><td style="text-align: right; color: #00875a; font-weight: 700;">2</td></tr>
+                        <tr><td style="padding: 0.25em 0;">actual tool calls</td><td style="text-align: right; color: #00875a; font-weight: 700;">1</td></tr>
+                        <tr><td style="padding: 0.25em 0;">input tokens</td><td style="text-align: right; color: #00875a; font-weight: 700;">3,713</td></tr>
+                        <tr><td style="padding: 0.25em 0;">response time</td><td style="text-align: right; color: #00875a; font-weight: 700;">6.1 s</td></tr>
+                        <tr><td style="padding: 0.25em 0;">cost per call</td><td style="text-align: right; color: #00875a; font-weight: 700;">$0.0141</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Col 3: delta -->
+                <div style="flex: 0.55; background: #fff8e1; border-radius: 8px; border-top: 4px solid #ffc107; padding: 0.7em 1em;">
+                    <p style="margin: 0 0 1.6em; font-weight: 700; color: #b8860b;">Delta</p>
+                    <table style="width: 100%; font-size: 0.92em; border-collapse: collapse;">
+                        <tbody>
+                        <tr><td style="padding: 0.25em 0;">tools</td><td style="text-align: right; font-weight: 700;">9.2×</td></tr>
+                        <tr><td style="padding: 0.25em 0;">turns</td><td style="text-align: right; font-weight: 700;">2×</td></tr>
+                        <tr><td style="padding: 0.25em 0;">calls</td><td style="text-align: right; font-weight: 700;">3×</td></tr>
+                        <tr><td style="padding: 0.25em 0;">input tokens</td><td style="text-align: right; color: #d63031; font-weight: 700;">5.5×</td></tr>
+                        <tr><td style="padding: 0.25em 0;">time</td><td style="text-align: right; font-weight: 700;">3×</td></tr>
+                        <tr><td style="padding: 0.25em 0;">cost</td><td style="text-align: right; color: #d63031; font-weight: 700;">5.9×</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <p style="font-size: 0.75em; color: #adb5bd; text-align: right; margin: 0.4em 0 0;">Source: agent-bot production logs · 2026-06-02 23:37-23:38</p>
+
+            <div class="solution" style="margin-top: 0.6em;">
+                <ul style="line-height: 1.6; font-size: 0.92em;">
+                    <li><strong>Both paradigms have their place</strong> — complex troubleshooting can't enumerate tool combinations and must use full + LLM-picks; high-frequency tasks with clear boundaries benefit from pre-pick (more accurate, cheaper, faster).</li>
+                    <li><strong>But simple tasks under the full paradigm are inherently 5-6× more expensive</strong> — that's why OpenClaw burns 23K tokens on a "Hello": a generic harness doesn't know what you want, so it mounts everything.</li>
+                </ul>
+            </div>
+            <p style="margin-top: 0.5em; color: #5a6268;">Team-level agent advantage: <strong>you know which few high-frequency scenarios your users hit</strong>, build pre-pick views for those, and dodge the cost problem a generic harness can't solve.</p>
+        </div>
+
+        <!-- Slide 23: Step 3 · Context isolation -->
+        <div class="slide">
+            <h3>Step 3: Context isolation　<span class="demo-badge" style="font-size: 0.6em;" onclick="playDemo('reference/demo-videos/p23-context-isolation.mp4')" title="click to play pre-recorded demo">live demo<span class="demo-play">▶</span></span></h3>
+            <div class="solution">
+                <p><strong>Each view has its own context — prevents context bloat and prevents unrelated content from leaking across features</strong></p>
+                <ol style="list-style: decimal; padding-left: 1.5em;">
+                    <li>In <strong>chitchat view</strong>: "今天天气很不错啊" (Nice weather today)</li>
+                    <li>Switch to <strong>on-call view</strong>: "刚才我们聊了啥？" (What did we just chat about?)</li>
+                    <li>→ On-call view <span class="highlight">cannot recall</span></li>
+                </ol>
+            </div>
+            <p style="margin-top: 1em; color: #5a6268;">Chitchat context doesn't leak into on-call — like VRFs on a network device, each isolated.</p>
+        </div>
+
+        <!-- Slide 24: Step 4 · One-shot queries don't carry history -->
+        <div class="slide">
+            <h3>Step 4: One-shot queries don't carry history　<span class="demo-badge" style="font-size: 0.6em;" onclick="playDemo('reference/demo-videos/p24-single-query.mp4')" title="click to play pre-recorded demo">live demo<span class="demo-play">▶</span></span></h3>
+            <div class="solution">
+                <p><strong>On-call queries are "single-shot — answered, done" — every turn is fresh, no need to carry the previous chat that wastes context</strong></p>
+                <ol style="list-style: decimal; padding-left: 1.5em;">
+                    <li>In <strong>on-call view</strong>: "明天谁值班" (Who is on-call tomorrow?) — returns the on-call engineer normally</li>
+                    <li>Immediately ask: "刚才我们聊了啥？" (What did we just chat about?)</li>
+                    <li>→ <span class="highlight">Can't recall</span> (every turn fresh, no resume)</li>
+                </ol>
+            </div>
+            <p style="margin-top: 1em; color: #5a6268;">One-shot queries don't need context retention — save tokens where it doesn't matter, spend them where it does.</p>
+        </div>
+
+        <!-- Slide 25: Step 5 · Route models by task -->
+        <div class="slide">
+            <h3>Step 5: Route models automatically by task　<span class="demo-badge" style="font-size: 0.6em;" onclick="playDemo('reference/demo-videos/p25-auto-model-route.mp4')" title="click to play pre-recorded demo">live demo<span class="demo-play">▶</span></span></h3>
+            <div class="solution">
+                <p><strong>User's natural language → intent layer judges&nbsp;</strong><strong style="font-family: -apple-system, BlinkMacSystemFont, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, sans-serif;">→ routes to the right view + right model</strong></p>
+                <ul>
+                    <li>"你好" (Hello)　→　<strong>chitchat view</strong> (simple task → cheap model: Deepseek-v4-flash)</li>
+                    <li>"今天谁值班" (Who is on-call today)　→　<strong>on-call view</strong> (simple task → cheap model: Deepseek-v4-flash)</li>
+                    <li>"审一下这篇割接方案 &lt;Lark doc URL&gt;" (Review this maintenance plan)　→　<strong>plan review view</strong> (complex task → premium model: Sonnet 4.6 + Thinking)</li>
+                </ul>
+            </div>
+            <p style="margin-top: 1em; color: #5a6268;">Match the model to the task type: simple → cheap, complex → premium — Right model for the right task.</p>
+            <p style="margin-top: 0.3em; color: #5a6268;">Auto-routing by natural language → directly to the right feature. Better user experience.</p>
+            <div style="background: #fff8e1; border-radius: 8px; padding: 0.9em 1.3em; margin-top: 1.2em; border-left: 5px solid #ffc107;">
+                <p style="margin: 0 0 0.3em; font-size: 1.05em; line-height: 1.7; color: #2d3436;"><strong style="color:#d63031;">🕳️ Pitfall: cache pool pollution between intent layer and view layer → answer quality drift</strong></p>
+                <p style="margin: 0; font-size: 1.02em; line-height: 1.7; color: #5a6268;">When the intent layer and view layer share <strong>the same API key + the same model</strong>, the LLM provider mixes both caches in one pool and they pollute each other → view-layer answer quality drifts.<br><strong style="color:#00a86b;">✅ Mitigation:</strong> dedicated API key for intent layer (physical cache pool separation) OR use entirely non-overlapping models for the two layers.</p>
+            </div>
+        </div>
+
+        <!-- Slide 26: Economy at scale -->
+        <div class="slide">
+            <h3>Cost at scale: more users, bigger gap</h3>
+            <svg viewBox="0 0 640 360" style="width: 100%; max-width: 700px; display: block; margin: 0.5em auto;">
+                <!-- axes -->
+                <line x1="70" y1="35" x2="70" y2="310" stroke="#b0b8c0" stroke-width="2"></line>
+                <line x1="70" y1="310" x2="605" y2="310" stroke="#b0b8c0" stroke-width="2"></line>
+                <polygon points="70,28 66,40 74,40" fill="#b0b8c0"></polygon>
+                <polygon points="612,310 600,306 600,314" fill="#b0b8c0"></polygon>
+                <!-- labels -->
+                <text x="58" y="28" text-anchor="end" font-size="15" fill="#5a6268" font-weight="600">Total cost</text>
+                <text x="605" y="335" text-anchor="end" font-size="15" fill="#5a6268" font-weight="600">Usage scale (users × frequency)</text>
+                <!-- OpenClaw curve (red · steep) -->
+                <path d="M70,295 C 260,278 380,165 600,50" fill="none" stroke="#d63031" stroke-width="3.5"></path>
+                <!-- Self-built curve (green · flat) -->
+                <path d="M70,258 C 280,250 440,240 600,225" fill="none" stroke="#00a86b" stroke-width="3.5"></path>
+                <!-- crossover -->
+                <circle cx="150" cy="258" r="5.5" fill="#2d3436"></circle>
+                <line x1="150" y1="258" x2="150" y2="310" stroke="#2d3436" stroke-width="1" stroke-dasharray="4 3"></line>
+                <text x="158" y="285" font-size="13" fill="#2d3436">Crossover: self-built pulls ahead</text>
+                <!-- end labels -->
+                <text x="595" y="44" text-anchor="end" font-size="15" fill="#d63031" font-weight="700">OpenClaw · linear blowup</text>
+                <text x="595" y="245" text-anchor="end" font-size="15" fill="#00a86b" font-weight="700">Self-built Agent · flat</text>
+            </svg>
+            <p style="margin-top: 0.5em; font-size: 1.05em; text-align: center;">
+                <span class="highlight">Higher initial engineering cost — but at scale, self-built wins, and the gap widens.</span>
+            </p>
+            <p style="margin-top: 0.6em; color: #5a6268; text-align: center;">
+                Individual → team → business line → company: <strong>the higher you scale, the more you save.</strong>
+            </p>
+        </div>
+
+        <!-- Slide 27: Current capability overview -->
+        <div class="slide">
+            <h3>Current Capability Overview</h3>
+            <p style="font-size: 0.88em; color: #5a6268; margin: -0.2em 0 0.8em;">
+                One unified entry (routing gateway) + three user-facing views — model, conversation mode, and session strategy differentiated by scenario.
+            </p>
+            <table style="width: 100%; border-collapse: collapse; font-size: 0.95em; margin-top: 0.4em;">
+                <thead>
+                    <tr style="background: #f1f3f5;">
+                        <th style="padding: 0.6em 0.8em; text-align: left; border-bottom: 2px solid #495057;">View</th>
+                        <th style="padding: 0.6em 0.8em; text-align: left; border-bottom: 2px solid #495057;">Role</th>
+                        <th style="padding: 0.6em 0.8em; text-align: left; border-bottom: 2px solid #495057;">Model</th>
+                        <th style="padding: 0.6em 0.8em; text-align: left; border-bottom: 2px solid #495057;">Conversation mode</th>
+                        <th style="padding: 0.6em 0.8em; text-align: left; border-bottom: 2px solid #495057;">Session memory</th>
+                        <th style="padding: 0.6em 0.8em; text-align: left; border-bottom: 2px solid #495057;">Sticky</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr style="border-bottom: 1px solid #e9ecef;">
+                        <td style="padding: 0.7em 0.8em; font-weight: 700; color: #0070f3;">Routing gateway</td>
+                        <td style="padding: 0.7em 0.8em;">Intent dispatch</td>
+                        <td style="padding: 0.7em 0.8em;">Cheap model<br><span style="font-size: 0.85em; color: #7f8c8d;">Deepseek-v4-flash</span></td>
+                        <td style="padding: 0.7em 0.8em; color: #7f8c8d;">—</td>
+                        <td style="padding: 0.7em 0.8em;">none</td>
+                        <td style="padding: 0.7em 0.8em; color: #7f8c8d;">—</td>
+                    </tr>
+                    <tr style="border-bottom: 1px solid #e9ecef;">
+                        <td style="padding: 0.7em 0.8em; font-weight: 700;">On-call lookup</td>
+                        <td style="padding: 0.7em 0.8em;">Simple task</td>
+                        <td style="padding: 0.7em 0.8em;">Cheap model<br><span style="font-size: 0.85em; color: #7f8c8d;">Deepseek-v4-flash</span></td>
+                        <td style="padding: 0.7em 0.8em;">Single-shot</td>
+                        <td style="padding: 0.7em 0.8em;">none</td>
+                        <td style="padding: 0.7em 0.8em;">no</td>
+                    </tr>
+                    <tr style="border-bottom: 1px solid #e9ecef;">
+                        <td style="padding: 0.7em 0.8em; font-weight: 700;">Troubleshooting</td>
+                        <td style="padding: 0.7em 0.8em;">Complex task</td>
+                        <td style="padding: 0.7em 0.8em;">Cheap model<br><span style="font-size: 0.85em; color: #7f8c8d;">Deepseek-v4-flash</span></td>
+                        <td style="padding: 0.7em 0.8em;">Multi-turn</td>
+                        <td style="padding: 0.7em 0.8em;">24 hours</td>
+                        <td style="padding: 0.7em 0.8em;">30 min</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 0.7em 0.8em; font-weight: 700;">Plan review</td>
+                        <td style="padding: 0.7em 0.8em;">Complex task</td>
+                        <td style="padding: 0.7em 0.8em;">Premium model<br><span style="font-size: 0.85em; color: #7f8c8d;">Sonnet + thinking</span></td>
+                        <td style="padding: 0.7em 0.8em;">Single-shot</td>
+                        <td style="padding: 0.7em 0.8em;">none<br><span style="font-size: 0.85em; color: #7f8c8d;">(Lark comments persist)</span></td>
+                        <td style="padding: 0.7em 0.8em;">30 min</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p style="margin-top: 1em; color: #5a6268; font-size: 0.95em;">
+                Each column's config is the concrete landing of the previous 5 steps — <strong>same architecture, parameterized per view</strong>.
+            </p>
+        </div>
+
+        <!-- Slide 28: Part 3 cover -->
+        <div class="slide">
+            <h2>Part 3</h2>
+            <h1>5 Lessons Learned</h1>
+            <p class="subtitle">From production pain</p>
+        </div>
+
+        <!-- Slide 29: Lesson 1 · Prompt engineering matters (3-column comparison) -->
+        <div class="slide">
+            <h3>Lesson 1: Prompt engineering matters — it's not just about saving tokens, it decides whether the feature works at all</h3>
+            <p style="font-size: 0.85em; color: #5a6268; margin: -0.2em 0 0.6em;">
+                Same ~12K-character maintenance plan · same Sonnet model · <strong>three prompt versions compared in production</strong> — too thick a prompt drags the feature into unusable.
+            </p>
+            <div style="display: flex; gap: 0.7em; align-items: stretch;">
+
+                <!-- Col 1: Chinese thick prompt (demonstrative artifact · keep original) -->
+                <div style="flex: 1; background: #fdecea; border-radius: 8px; border-top: 4px solid #d63031; padding: 0.6em 0.8em;">
+                    <p style="margin: 0; font-weight: 700; color: #d63031;">Chinese · thick prompt</p>
+                    <p style="margin: 0.1em 0 0.5em; font-size: 0.8em; color: #7f8c8d;">4,626 chars</p>
+                    <pre style="font-size: 0.46em; line-height: 1.35; margin: 0 0 0.5em; white-space: pre-wrap; background: #ffffff; color: #1a1a1a; border: 1px solid #e8e8e8; border-radius: 6px; padding: 0.6em 0.8em;">请对飞书文档做**专业技术评审**…
+模式识别（先判断哪种模式）…
+# §工作流 A · 首次评审
+1. 调 read_feishu_doc 读全文，
+   has_more=true 必须循环续读…
+   粒度判断：行级评论传 anchor…
+# §工作流 B · 复审续审…
+# 评论体格式（硬规则）…
+# diff 格式 / 复制即用块…
+# 心智边界保护 / 范围限制…</pre>
+                    <p style="margin: 0; font-size: 0.78em; color: #d63031;"><strong>Key issue</strong></p>
+                    <p style="margin: 0.1em 0 0.5em; font-size: 0.78em; color: #2d3436;">❌ Review failed · 10min+ timeout interrupt · feature unusable</p>
+                    <table style="width: 100%; font-size: 0.74em; border-collapse: collapse;">
+                        <tbody><tr><td style="padding: 0.15em 0;">Time</td><td style="text-align: right; color: #d63031; font-weight: 700;">❌ Unfinished</td></tr>
+                        <tr><td style="padding: 0.15em 0;">Turns / calls</td><td style="text-align: right;">—</td></tr>
+                        <tr><td style="padding: 0.15em 0;">Input tokens</td><td style="text-align: right;">—</td></tr>
+                        <tr><td style="padding: 0.15em 0;">Output tokens</td><td style="text-align: right;">—</td></tr>
+                        <tr><td style="padding: 0.15em 0;">Cost</td><td style="text-align: right;">—</td></tr>
+                    </tbody></table>
+                </div>
+
+                <!-- Col 2: Chinese thin prompt (demonstrative artifact · keep original) -->
+                <div style="flex: 1; background: #f1f3f5; border-radius: 8px; border-top: 4px solid #868e96; padding: 0.6em 0.8em;">
+                    <p style="margin: 0; font-weight: 700; color: #495057;">Chinese · thin prompt</p>
+                    <p style="margin: 0.1em 0 0.5em; font-size: 0.8em; color: #7f8c8d;">1,456 chars</p>
+                    <pre style="font-size: 0.46em; line-height: 1.35; margin: 0 0 0.5em; white-space: pre-wrap; background: #ffffff; color: #1a1a1a; border: 1px solid #e8e8e8; border-radius: 6px; padding: 0.6em 0.8em;">请对飞书割接方案进行专业技术评审。
+根据用户输入自动执行：
+【模式 A：首次评审】（默认）
+1. 循环续读全文，读取现有评论。
+2. 跳过本人历史评论及同事已评段。
+3. 发现缺陷立刻 write_feishu_comment。
+【模式 B：复审模式】…
+【强制输出规范】🔴/🟡 · 🚫静音过滤
+【边界限制】不做字符级 diff · ≤30 条<br>
+</pre>
+                    <p style="margin: 0; font-size: 0.78em; color: #495057;"><strong style="font-size: 0.78em; font-family: -apple-system, BlinkMacSystemFont, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, sans-serif;">Key issue</strong></p>
+                    <p style="margin: 0.1em 0 0.5em; font-size: 0.78em; color: #2d3436;">Still has process narration "Comment 1 written..."</p>
+                    <table style="width: 100%; font-size: 0.74em; border-collapse: collapse;">
+                        <tbody><tr><td style="padding: 0.15em 0;">Time</td><td style="text-align: right;">4.6 min</td></tr>
+                        <tr><td style="padding: 0.15em 0;">Turns / calls</td><td style="text-align: right;">22 / 21</td></tr>
+                        <tr><td style="padding: 0.15em 0;">Input tokens</td><td style="text-align: right;">579,549</td></tr>
+                        <tr><td style="padding: 0.15em 0;">Output tokens</td><td style="text-align: right;">11,279</td></tr>
+                        <tr><td style="padding: 0.15em 0;">Cost</td><td style="text-align: right;">¥1.21</td></tr>
+                    </tbody></table>
+                </div>
+
+                <!-- Col 3: English thin prompt -->
+                <div style="flex: 1; background: #e8f5e9; border-radius: 8px; border-top: 4px solid #00a86b; padding: 0.6em 0.8em;">
+                    <p style="margin: 0; font-weight: 700; color: #00875a;">English · thin prompt　<span style="font-size: 0.7em; background: #00a86b; color: #fff; border-radius: 4px; padding: 0 6px;">winner</span></p>
+                    <p style="margin: 0.1em 0 0.5em; font-size: 0.8em; color: #7f8c8d;">3,168 chars</p>
+                    <pre style="font-size: 0.46em; line-height: 1.35; margin: 0 0 0.5em; white-space: pre-wrap; background: #ffffff; color: #1a1a1a; border: 1px solid #e8e8e8; border-radius: 6px; padding: 0.6em 0.8em;">Conduct a professional technical
+review of the Feishu cutover plan.
+[MODE A: First Review] …
+[MODE B: Re-Review] …
+[STRICT OUTPUT FORMAT] 🔴/🟡 · 🚫DROP
+[EXECUTION RULES (CRITICAL)]
+  🤫 SILENT EXECUTION
+  📏 LENGTH LIMIT ≤ 800
+  ⚓ ANCHOR SAFETY
+  🌐 OUTPUT LANGUAGE LOCK</pre>
+                    <p style="margin: 0; font-size: 0.78em; color: #00875a;"><strong>Key issue</strong></p>
+                    <p style="margin: 0.1em 0 0.5em; font-size: 0.78em; color: #2d3436;">Nearly no narration · clean execution ✅</p>
+                    <table style="width: 100%; font-size: 0.74em; border-collapse: collapse;">
+                        <tbody><tr><td style="padding: 0.15em 0;">Time</td><td style="text-align: right; color: #00875a; font-weight: 700;">2.2 min</td></tr>
+                        <tr><td style="padding: 0.15em 0;">Turns / calls</td><td style="text-align: right; color: #00875a; font-weight: 700;">10 / 9</td></tr>
+                        <tr><td style="padding: 0.15em 0;">Input tokens</td><td style="text-align: right; color: #00875a; font-weight: 700;">201,942</td></tr>
+                        <tr><td style="padding: 0.15em 0;">Output tokens</td><td style="text-align: right; color: #00875a; font-weight: 700;">4,976</td></tr>
+                        <tr><td style="padding: 0.15em 0;">Cost</td><td style="text-align: right; color: #00875a; font-weight: 700;">¥0.53</td></tr>
+                    </tbody></table>
+                </div>
+            </div>
+            <p style="font-size: 0.72em; color: #adb5bd; text-align: right; margin: 0.2em 0 0;">Token = total input (incl. cache) · Cost = Modelverse actual pricing</p>
+
+            <div class="solution" style="margin-top: 0.6em;">
+                <ul style="line-height: 1.65; font-size: 0.92em;">
+                    <li><strong>Prompt length directly drives output style</strong> — give the model a detailed "review expert" description and it writes essays (1500+ chars per single comment); give it hard rules and it executes cleanly.</li>
+                    <li><strong>English saves more tokens than Chinese · model follows instructions better</strong> — the English version has more characters but fewer tokens; models obey English rules like <code>MUST / NEVER</code> more strictly than the Chinese "必须 / 绝对不要".</li>
+                </ul>
+            </div>
+            <p style="margin-top: 0.5em; color: #5a6268;">Cutting redundant descriptions isn't about "making it not know" — it's about "making it not over-roleplay". Not just the harness should be thin, the prompt should be thin too.</p>
+        </div>
+
+        <!-- Slide 30: Lesson 2 · Large window ≠ stuff everything in -->
+        <div class="slide">
+            <h3>Lesson 2: A large context window doesn't mean "stuff everything"</h3>
+            <div class="problem">
+                <p><strong>200K / 1M window ≠ have to fill it — choose the window by task type</strong></p>
+                <p style="margin: 0.5em 0 0; font-size: 0.9em; line-height: 1.6;">📚 <a href="https://arxiv.org/abs/2307.03172" target="_blank" style="color: #0066cc; text-decoration: none; border-bottom: 1px dashed #0066cc; font-weight: 700;">Lost in the Middle</a> (Liu et al. 2023) — Transformer attention is sensitive to the start/end of context but under-fits the middle. The longer the context, the easier to "lose the middle". Real measurements form a U-curve: info placed at the start/end gets answered correctly more often than info in the middle — not because the model isn't trying, but a structural defect.</p>
+            </div>
+            <div class="solution">
+                <div style="display: flex; gap: 1em; align-items: stretch;">
+                    <div style="flex: 1; background: #e8f5e9; border-radius: 8px; border-top: 4px solid #00a86b; padding: 0.8em 1.1em;">
+                        <p style="margin: 0 0 0.4em; font-weight: 700; color: #00875a;">✅ When the large window actually shines</p>
+                        <ul style="margin: 0; line-height: 1.7; font-size: 0.95em;">
+                            <li>Long paper / multi-report cross-analysis</li>
+                            <li>Code refactor (load N files at once)</li>
+                            <li>"Consume a big chunk of context in one shot" tasks — 1M windows are designed for this</li>
+                        </ul>
+                    </div>
+                    <div style="flex: 1; background: #fdecea; border-radius: 8px; border-top: 4px solid #d63031; padding: 0.8em 1.1em;">
+                        <p style="margin: 0 0 0.4em; font-weight: 700; color: #d63031;">❌ 99% of our agent doesn't need it</p>
+                        <ul style="margin: 0; line-height: 1.7; font-size: 0.95em;">
+                            <li>Lookup queries (who is on-call / IT info)</li>
+                            <li>Single Q&A (chitchat / help)</li>
+                            <li>Troubleshooting (multi-turn, but each turn carries little info)</li>
+                            <li>Want <strong>fast response + accurate answer</strong> → need clean, unpolluted context</li>
+                        </ul>
+                    </div>
+                </div>
+                <p style="margin: 0.9em 0 0; font-size: 0.95em; color: #5a6268;">
+                    Plan review is bigger, but still nowhere near 1M. <strong>Pick the tool by the task — bigger window isn't always better.</strong>
+                </p>
+            </div>
+        </div>
+
+        <!-- Slide 31: Lesson 3 · Orchestrate models by task + intent layer -->
+        <div class="slide">
+            <h3>Lesson 3: Orchestrate models by task · use an intent layer for natural-language routing</h3>
+            <div class="problem" style="padding: 0.9em 1.4em;">
+                <p style="font-size: 1.02em; margin: 0 0 0.3em;">❌ Not "premium for everything" — <code>Sonnet / Opus / DeepSeek-Pro</code>　wastes money on simple lookups</p>
+                <p style="font-size: 1.02em; margin: 0;">❌ Not "cheap for everything" — <code>Haiku / GLM5 Turbo / Deepseek-v4-flash</code>　can't handle complex reasoning</p>
+            </div>
+            <div class="solution" style="margin-top: 0.8em;">
+                <p style="font-size: 1.15em; margin: 0 0 0.7em;"><strong>✅ Intent layer for natural-language routing + orchestrate models per task</strong></p>
+                <div style="display: flex; gap: 1em; align-items: stretch;">
+
+                    <div style="flex: 1; background: #e3f2fd; border-radius: 8px; border-top: 4px solid #1976d2; padding: 0.7em 1em;">
+                        <p style="margin: 0 0 0.4em; font-weight: 700; color: #1565c0;">① Intent layer: parse user input · route view</p>
+                        <ul style="margin: 0; line-height: 1.7; font-size: 0.92em;">
+                            <li>"现在谁值班" (Who is on-call now) → <strong>on-call view</strong> (Deepseek-v4-flash · cheap)</li>
+                            <li>"BGP 邻居不通" (BGP neighbor down) → <strong>troubleshooting view</strong> (Deepseek-v4-flash · cheap by default · manual <code>sonnet</code> upgrade)</li>
+                            <li>"审一下这篇方案" (Review this plan) → <strong>plan review view</strong> (Sonnet + thinking · deep reasoning)</li>
+                        </ul>
+                    </div>
+
+                    <div style="flex: 1; background: #e8f5e9; border-radius: 8px; border-top: 4px solid #00a86b; padding: 0.7em 1em;">
+                        <p style="margin: 0 0 0.4em; font-weight: 700; color: #00875a;">② Once entered, sticky</p>
+                        <p style="margin: 0; line-height: 1.7; font-size: 0.92em;">After the user enters a view, stay by default:</p>
+                        <ul style="margin: 0.3em 0 0; line-height: 1.7; font-size: 0.92em;">
+                            <li>Multi-turn keeps context (no need to re-classify intent each turn)</li>
+                            <li>Saves per-turn intent classification cost</li>
+                            <li>Exit conditions: <strong>30-min idle timeout</strong> or user manual switch (<code>/exit</code> / new view prefix)</li>
+                        </ul>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+        <!-- Slide 32: Lesson 4 · Beware of cache contamination -->
+        <div class="slide">
+            <h3>Lesson 4: Beware of cache pollution</h3>
+            <div class="problem">
+                <p><strong>Gateway layer + view layer share the same model → cache collision</strong></p>
+            </div>
+            <div class="solution">
+                <p>Modelverse prompt cache mechanism</p>
+                <ul>
+                    <li>Gateway layer (Deepseek-v4-flash) + view layer (Deepseek-v4-flash)</li>
+                    <li>Sharing one API key → view layer reuses gateway's cached prompt</li>
+                    <li>Answer quality degrades</li>
+                </ul>
+                <p style="margin-top: 1em;"><strong>Solution</strong>: different API keys / different models per layer</p>
+            </div>
+        </div>
+
+        <!-- Slide 33: Lesson 5 · Not every feature should use an LLM -->
+        <div class="slide">
+            <h3>Lesson 5: Not every feature should use an LLM</h3>
+            <div class="problem">
+                <p><strong>LLM is not a hammer · the 3 categories below can be intercepted before the LLM · 0 tokens · local execution</strong></p>
+            </div>
+            <div class="solution">
+                <div style="display: flex; gap: 0.8em; align-items: stretch;">
+
+                    <div style="flex: 1; background: #fff8e1; border-radius: 8px; border-top: 4px solid #ffc107; padding: 0.7em 1em;">
+                        <p style="margin: 0 0 0.3em; font-weight: 700; color: #b8860b;">① System control commands</p>
+                        <p style="margin: 0 0 0.4em; font-size: 0.85em; color: #5a6268;">User wants "stop / clear / exit RIGHT NOW" — letting the LLM decide is slower and more error-prone</p>
+                        <ul style="margin: 0; line-height: 1.7; font-size: 0.9em;">
+                            <li><code>/stop · /cancel</code> immediately stop LLM task</li>
+                            <li><code>/exit</code> leave view back to default</li>
+                            <li><code>/clear</code> clear session context</li>
+                            <li><code>/sess · /sessions</code> list session history</li>
+                            <li><code>/undo</code> undo last action</li>
+                        </ul>
+                    </div>
+
+                    <div style="flex: 1; background: #e3f2fd; border-radius: 8px; border-top: 4px solid #1976d2; padding: 0.7em 1em;">
+                        <p style="margin: 0 0 0.3em; font-weight: 700; color: #1565c0;">② Fixed help content</p>
+                        <p style="margin: 0 0 0.4em; font-size: 0.85em; color: #5a6268;">The answer must be stable & consistent — not ABC today, CDE tomorrow</p>
+                        <ul style="margin: 0; line-height: 1.7; font-size: 0.9em;">
+                            <li><code>/help · /h · ?</code> fixed help text</li>
+                            <li>View list / tool list</li>
+                            <li>Usage docs / contact info</li>
+                        </ul>
+                        <p style="margin: 0.4em 0 0; font-size: 0.85em; color: #00875a;">→ Hardcode it · no LLM needed</p>
+                    </div>
+
+                    <div style="flex: 1; background: #e8f5e9; border-radius: 8px; border-top: 4px solid #00a86b; padding: 0.7em 1em;">
+                        <p style="margin: 0 0 0.3em; font-weight: 700; color: #00875a;">③ Local script commands</p>
+                        <p style="margin: 0 0 0.4em; font-size: 0.85em; color: #5a6268;">Latency sensitive — wait 5-10s for LLM and the window has expired</p>
+                        <ul style="margin: 0; line-height: 1.7; font-size: 0.9em;">
+                            <li><strong>VPN login</strong> · 60-second dynamic token<br><span style="font-size: 0.85em; color: #5a6268;">If you let the LLM think for 5s, the token has already expired</span></li>
+                        </ul>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+        <!-- Slide 34: Summary · 4 Engineering Dimensions of Today's AI Agents -->
+        <div class="slide">
+            <h2>Summary · The 4 Engineering Dimensions of an AI Agent Today</h2>
+            <p style="color: #7f8c8d; font-size: 0.92em; margin: -0.3em 0 0.9em 0;">4 black boxes · we directly control 3 · we indirectly control 1</p>
+
+            <!-- 2×2 card layout -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.9em; margin-bottom: 0.9em;">
+
+                <!-- LLM · partial -->
+                <div style="background: #f8f9fa; border-radius: 8px; padding: 0.8em 1.1em; border-left: 4px solid #9b59b6;">
+                    <div style="display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 0.3em;">
+                        <p style="font-weight: 700; font-size: 1.05em; margin: 0; color: #9b59b6;">🤖 LLM Engineering</p>
+                        <span style="font-size: 0.78em; color: #9b59b6; border: 1px solid #9b59b6; border-radius: 4px; padding: 1px 8px;">⚠️ Partial</span>
+                    </div>
+                    <p style="font-size: 0.83em; color: #2c3e50; margin: 0 0 0.3em 0;">🔒 <strong>Truly uncontrolled</strong>: pretrained weights + training data of closed-source LLMs</p>
+                    <p style="font-size: 0.83em; color: #2c3e50; margin: 0 0 0.2em 0;">🔓 <strong>5 forms of indirect control</strong>:</p>
+                    <p style="font-size: 0.78em; color: #7f8c8d; margin: 0; line-height: 1.55;">① Model routing (pick LLM by ROI)<strong style="color: #9b59b6;"> · Lesson 3 (first half)</strong><br>② RAG (inject domain knowledge) · ③ web_search (real-time facts)<br>④ Local fine-tune (LoRA / SFT) · ⑤ Selection (big/small · thinking/non-thinking)</p>
+                </div>
+
+                <!-- Harness · direct -->
+                <div style="background: #f8f9fa; border-radius: 8px; padding: 0.8em 1.1em; border-left: 4px solid #0070F3;">
+                    <div style="display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 0.3em;">
+                        <p style="font-weight: 700; font-size: 1.05em; margin: 0; color: #0070F3;">🔧 Harness Engineering</p>
+                        <span style="font-size: 0.78em; color: #0070F3; border: 1px solid #0070F3; border-radius: 4px; padding: 1px 8px;">✅ Direct</span>
+                    </div>
+                    <p style="font-size: 0.83em; color: #2c3e50; margin: 0 0 0.3em 0;">Tool system / view dispatch / message flow / intent layer routing</p>
+                    <p style="font-size: 0.78em; color: #7f8c8d; margin: 0; line-height: 1.55;">Main thread of this talk: Slides 13-16 (architecture) + Slides 17/21 (OpenClaw vs self-built)<br>+ <strong>Lesson 3 (second half) · intent routing</strong> + <strong>Lesson 5 · interceptors</strong></p>
+                </div>
+
+                <!-- Prompt · direct -->
+                <div style="background: #f8f9fa; border-radius: 8px; padding: 0.8em 1.1em; border-left: 4px solid #ff9800;">
+                    <div style="display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 0.3em;">
+                        <p style="font-weight: 700; font-size: 1.05em; margin: 0; color: #ff9800;">📝 Prompt Engineering</p>
+                        <span style="font-size: 0.78em; color: #ff9800; border: 1px solid #ff9800; border-radius: 4px; padding: 1px 8px;">✅ Direct</span>
+                    </div>
+                    <p style="font-size: 0.83em; color: #2c3e50; margin: 0 0 0.3em 0;">How to write system / user prompts · Chinese thick vs Chinese thin vs English thin</p>
+                    <p style="font-size: 0.78em; color: #7f8c8d; margin: 0; line-height: 1.55;"><strong>Lesson 1 · Slide 29</strong>: 3-column comparison with 5× speed-up<br>MUST/NEVER is obeyed more strictly than "必须/绝对不要"</p>
+                </div>
+
+                <!-- Context · direct -->
+                <div style="background: #f8f9fa; border-radius: 8px; padding: 0.8em 1.1em; border-left: 4px solid #00a86b;">
+                    <div style="display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 0.3em;">
+                        <p style="font-weight: 700; font-size: 1.05em; margin: 0; color: #00a86b;">📦 Context Engineering</p>
+                        <span style="font-size: 0.78em; color: #00a86b; border: 1px solid #00a86b; border-radius: 4px; padding: 1px 8px;">✅ Direct</span>
+                    </div>
+                    <p style="font-size: 0.83em; color: #2c3e50; margin: 0 0 0.3em 0;">How context is managed / injected / isolated / history-free / cached</p>
+                    <p style="font-size: 0.78em; color: #7f8c8d; margin: 0; line-height: 1.55;"><strong>Lesson 2 · Slide 30</strong> (Lost in the Middle)<br>+ Slide 23 (context isolation) + Slide 24 (no-history queries) + <strong>Lesson 4 · cache pollution</strong></p>
+                </div>
+
+            </div>
+
+            <!-- Bottom takeaway -->
+            <div style="background: #e3f2fd; border-radius: 8px; padding: 0.85em 1.4em; border-left: 4px solid #0070F3;">
+                <p style="font-size: 0.88em; color: #2c3e50; font-weight: 600; text-align: center; margin: 0 0 0.5em 0;">🤖 Model routing · 📝 prompt engineering · 🔧 view dispatch · 🔧 intent routing · 📦 cache isolation</p>
+                <p style="font-size: 1.05em; color: #0070F3; font-weight: 700; text-align: center; margin: 0;">Self-built Agent = on-demand activation + knowing the internals + cost control + accuracy control</p>
+                <p style="font-size: 0.95em; color: #5a6268; font-weight: 600; text-align: center; margin: 0.3em 0 0 0; letter-spacing: 0.06em;">—— Affordable to use · and easy to save.</p>
+            </div>
+        </div>
+
+        <!-- Slide 35: Which Engineering may disappear in the future? -->
+        <div class="slide">
+            <h2>Which Engineering may disappear in the future?</h2>
+            <p style="color: #7f8c8d; font-size: 0.92em; margin: -0.3em 0 0.9em 0;">We do all this engineering — as models get stronger, which parts become obsolete · which parts stay forever?</p>
+
+            <!-- Left vs Right: Disappear vs Persist -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1em; margin-bottom: 0.8em;">
+
+                <!-- Will disappear -->
+                <div style="background: #f8f9fa; border-radius: 8px; padding: 0.9em 1.2em; border-left: 4px solid #95a5a6;">
+                    <p style="font-weight: 700; margin: 0 0 0.5em 0; font-size: 0.98em; color: #5a6268;">✅ Will disappear · Engineering that "patches LLM weaknesses"</p>
+                    <ul style="font-size: 0.85em; margin: 0; padding-left: 1.2em; color: #2c3e50; line-height: 1.65;">
+                        <li><strong>📝 Prompt engineering</strong> (Chinese thick vs thin / MUST/NEVER) → A perfect model wouldn't need you to teach it "how to read"</li>
+                        <li><strong>📦 Context · Lost in the Middle / cache isolation</strong> → Infinite window + no pollution</li>
+                        <li><strong>🤖 RAG / web_search / fine-tune</strong> (filling in what it doesn't know) → Model already knows everything in real time</li>
+                    </ul>
+                </div>
+
+                <!-- Will persist -->
+                <div style="background: #f8f9fa; border-radius: 8px; padding: 0.9em 1.2em; border-left: 4px solid #c0392b;">
+                    <p style="font-weight: 700; margin: 0 0 0.5em 0; font-size: 0.98em; color: #c0392b;">❌ Will persist · Engineering that "interfaces LLM with the world"</p>
+                    <ul style="font-size: 0.85em; margin: 0; padding-left: 1.2em; color: #2c3e50; line-height: 1.65;">
+                        <li><strong>🔧 Harness · tool system</strong> → LLMs only do content input/output, <strong>declaring intent</strong> · the harness (coordination) + tool implementation (hands) actually executes</li>
+                        <li><strong>🔧 Model + intent routing</strong> → Economics is always an issue (big = expensive/slow vs small = cheap/fast)</li>
+                        <li><strong>🏢 Enterprise private data access</strong> → Data lives in enterprise DB forever · LLM must query it</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Middle: programming history analogy -->
+            <div style="background: #fff8e1; border-radius: 8px; padding: 0.8em 1.4em; margin-bottom: 0.8em; border-left: 4px solid #ffc107;">
+                <p style="font-weight: 700; margin: 0 0 0.4em 0; font-size: 0.95em;">📜 Programming history pattern · each abstraction layer kills one engineering · creates a new one</p>
+                <table style="width: 100%; font-size: 0.82em; border-collapse: collapse;">
+                    <tr style="color: #856404;">
+                        <td style="padding: 0.2em 0; width: 23%;"><strong>1970s · C</strong></td>
+                        <td style="padding-left: 0.8em;">Memory management goes down (compilers) → pointer management engineering appears</td>
+                    </tr>
+                    <tr style="color: #856404;">
+                        <td style="padding: 0.2em 0;"><strong>1990s · Java / Python</strong></td>
+                        <td style="padding-left: 0.8em;">Pointer management goes down (GC) → object design / framework engineering appears</td>
+                    </tr>
+                    <tr style="color: #856404;">
+                        <td style="padding: 0.2em 0;"><strong>2010s · Microservices</strong></td>
+                        <td style="padding-left: 0.8em;">Monolith design goes down → distributed / consistency / RPC engineering appears</td>
+                    </tr>
+                    <tr style="color: #856404;">
+                        <td style="padding: 0.2em 0;"><strong>2030s+ · Perfect LLM</strong></td>
+                        <td style="padding-left: 0.8em;">Prompt / Context engineering disappears → Agent orchestration / AI safety / Trust verification appears</td>
+                    </tr>
+                </table>
+            </div>
+
+            <!-- Bottom takeaway -->
+            <div style="background: #e3f2fd; border-radius: 8px; padding: 0.85em 1.4em; border-left: 4px solid #0070F3;">
+                <p style="font-size: 1.0em; color: #0070F3; font-weight: 700; text-align: center; margin: 0;">Engineering that "patches LLM weaknesses" will disappear · Engineering that "interfaces LLM with the world" will persist<br><span style="font-size: 0.88em; color: #2c3e50; font-weight: 600;">The more perfect the LLM → the more critical the harness dimension becomes (the stronger the model, the more confidently we hand "execution" to it)</span></p>
+            </div>
+        </div>
+
+        <!-- Slide 25: Q&A -->
+        <div class="slide">
+            <div style="display: flex; align-items: center; justify-content: center; height: 100%; width: 100%;">
+                <h1 style="font-size: 9em; margin: 0; letter-spacing: 0.1em;">Q &amp; A</h1>
+            </div>
+        </div>
+
+        <!-- Slide 36: Appendix 1 · Tool / Skill / Calling -->
+        <div class="slide">
+            <div style="position: absolute; top: 30px; right: 30px; padding: 6px 14px; background: rgba(149,165,166,0.85); color: white; font-size: 0.85em; font-weight: 600; border-radius: 20px; letter-spacing: 0.04em; z-index: 1500;">📎 Appendix 1</div>
+            <h2>Tool / Skill / Calling · The Three Core Terms</h2>
+            <p style="color: #7f8c8d; font-size: 0.9em; margin: -0.3em 0 1em 0;">Don't confuse the three layers · clarified in one page</p>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1em; font-size: 0.9em;">
+                <div style="background: #f8f9fa; border-radius: 8px; padding: 1em 1.2em; border-left: 4px solid #0070F3;">
+                    <p style="font-weight: 700; font-size: 1.1em; margin: 0 0 0.4em 0; color: #0070F3;">🔧 Tool</p>
+                    <p style="margin: 0 0 0.5em 0;"><strong>An action capability</strong></p>
+                    <p style="font-size: 0.85em; color: #5a6268; margin: 0 0 0.5em 0;">Input params → fetch data / mutate state → result back to model</p>
+                    <p style="font-size: 0.85em; margin: 0;"><span style="color: #7f8c8d;">Analogy:</span><strong>a single tool</strong> (screwdriver / wrench)</p>
+                    <hr style="border: none; border-top: 1px dashed #dee2e6; margin: 0.5em 0;">
+                    <p style="font-size: 0.78em; color: #7f8c8d; margin: 0;">e.g.: <code>get_duty_today</code> / <code>ping</code> / <code>Bash</code></p>
+                </div>
+
+                <div style="background: #f8f9fa; border-radius: 8px; padding: 1em 1.2em; border-left: 4px solid #ff9800;">
+                    <p style="font-weight: 700; font-size: 1.1em; margin: 0 0 0.4em 0; color: #ff9800;">📖 Skill</p>
+                    <p style="margin: 0 0 0.5em 0;"><strong>A guidebook</strong></p>
+                    <p style="font-size: 0.85em; color: #5a6268; margin: 0 0 0.5em 0;">Markdown written by humans · teaches the model "how to do a class of tasks + the gotchas"</p>
+                    <p style="font-size: 0.85em; margin: 0;"><span style="color: #7f8c8d;">Analogy:</span><strong>a service manual</strong> (electrical / plumbing)</p>
+                    <hr style="border: none; border-top: 1px dashed #dee2e6; margin: 0.5em 0;">
+                    <p style="font-size: 0.78em; color: #7f8c8d; margin: 0;">e.g.: <code>obsidian</code> / <code>browser-automation</code> / <code>clawhub</code></p>
+                </div>
+
+                <div style="background: #f8f9fa; border-radius: 8px; padding: 1em 1.2em; border-left: 4px solid #00a86b;">
+                    <p style="font-weight: 700; font-size: 1.1em; margin: 0 0 0.4em 0; color: #00a86b;">📞 Calling</p>
+                    <p style="margin: 0 0 0.5em 0;"><strong>The act of invocation</strong></p>
+                    <p style="font-size: 0.85em; color: #5a6268; margin: 0 0 0.5em 0;">Model emits "invocation intent JSON" · harness actually executes</p>
+                    <p style="font-size: 0.85em; margin: 0;"><span style="color: #7f8c8d;">Analogy:</span><strong>"reaching for the tool"</strong> — the act itself</p>
+                    <hr style="border: none; border-top: 1px dashed #dee2e6; margin: 0.5em 0;">
+                    <p style="font-size: 0.78em; color: #7f8c8d; margin: 0;">Mechanism names: <code>function calling</code> / <code>tool use</code> (synonymous)</p>
+                </div>
+            </div>
+
+            <div style="margin-top: 1em; background: #fff8e1; border-radius: 8px; padding: 0.8em 1.4em; border-left: 4px solid #ffc107;">
+                <p style="margin: 0 0 0.4em 0; font-size: 0.95em; font-weight: 700;">⚠️ Don't conflate two ownership levels (a question we often get)</p>
+                <table style="width: 100%; font-size: 0.83em; border-collapse: collapse;">
+                    <tr>
+                        <td style="padding: 0.2em 0; width: 32%;"><strong>Mechanism design</strong></td>
+                        <td>Anthropic Claude Code (Skill's two-stage load is a harness-layer extension; not part of the Claude API protocol)</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 0.2em 0;"><strong>Authors of individual SKILL.md files</strong></td>
+                        <td>Anthropic official / third-party vendors / various harnesses · <strong>three distinct parties</strong></td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 0.2em 0;"><strong>How each harness packages skills</strong></td>
+                        <td>Each product decides differently · OpenClaw ships 22 by default + scans user's <code>~/.claude/skills/</code></td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+
+        <!-- Slide 37: Appendix 2 · Tool internals -->
+        <div class="slide">
+            <div style="position: absolute; top: 30px; right: 30px; padding: 6px 14px; background: rgba(149,165,166,0.85); color: white; font-size: 0.85em; font-weight: 600; border-radius: 20px; letter-spacing: 0.04em; z-index: 1500;">📎 Appendix 2</div>
+            <h2>Tool Internals · All schemas up-front</h2>
+
+            <!-- ① ② two-column -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.8em; margin-bottom: 0.7em;">
+                <!-- ① 3 tool implementation sources -->
+                <div style="background: #f8f9fa; border-radius: 8px; padding: 0.7em 1em; border-left: 4px solid #00a86b;">
+                    <p style="font-weight: 700; margin: 0 0 0.4em 0; font-size: 0.92em;">① 3 implementation sources for tools (by "where it lives")</p>
+                    <table style="width: 100%; font-size: 0.78em; border-collapse: collapse;">
+                        <tr style="border-bottom: 1px solid #dee2e6;">
+                            <td style="padding: 0.25em 0; font-weight: 600; white-space: nowrap;">Built-in</td>
+                            <td style="padding-left: 0.5em;">Harness core (Bash/Read/Write)</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid #dee2e6;">
+                            <td style="padding: 0.25em 0; font-weight: 600;">MCP</td>
+                            <td style="padding-left: 0.5em;">Standalone server, cross-process (nrc/clawhub)</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 0.25em 0; font-weight: 600;">Inline</td>
+                            <td style="padding-left: 0.5em;">Same-process Python function registration</td>
+                        </tr>
+                    </table>
+                    <p style="font-size: 0.72em; color: #7f8c8d; margin: 0.3em 0 0 0;">Model can't see the source · all 3 packaged in the same format</p>
+                </div>
+
+                <!-- ② Common names for tool use -->
+                <div style="background: #f8f9fa; border-radius: 8px; padding: 0.7em 1em; border-left: 4px solid #0070F3;">
+                    <p style="font-weight: 700; margin: 0 0 0.4em 0; font-size: 0.92em;">② Common names for tool use (three synonyms)</p>
+                    <table style="width: 100%; font-size: 0.78em; border-collapse: collapse;">
+                        <tr><td style="padding: 0.25em 0;"><code>function calling</code></td><td style="color: #7f8c8d;">OpenAI · introduced 2023</td></tr>
+                        <tr><td style="padding: 0.25em 0;"><code>tool use</code></td><td style="color: #7f8c8d;">Anthropic official</td></tr>
+                        <tr><td style="padding: 0.25em 0;"><code>tool calling</code></td><td style="color: #7f8c8d;">Colloquial term</td></tr>
+                    </table>
+                    <p style="font-size: 0.72em; color: #7f8c8d; margin: 0.3em 0 0 0;">2024: OpenAI renamed its field <code>tools</code>, aligning with Anthropic · same mechanism</p>
+                </div>
+            </div>
+
+            <!-- ③ Schema + ④ Calling sequence (two-column) -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.8em; margin-bottom: 0.7em;">
+                <!-- ③ Tool Schema -->
+                <div style="background: #e0f7fa; border-radius: 8px; padding: 0.7em 1em; border-left: 4px solid #00bcd4;">
+                    <p style="font-weight: 700; margin: 0 0 0.35em 0; font-size: 0.92em;">③ Tool Schema (what the LLM actually sees)</p>
+                    <pre style="margin: 0 0 0.4em 0; font-size: 0.68em; line-height: 1.45; background: #2c3e50; color: #ecf0f1; padding: 0.55em 0.75em; border-radius: 6px;">{
+  "name": "get_weather",
+  "description": "Query a city's weather",
+  "input_schema": {
+    "type": "object",
+    "properties": { "city": {...} },
+    "required": ["city"]
+  }
+}</pre>
+                    <table style="width: 100%; font-size: 0.74em; border-collapse: collapse;">
+                        <tr style="border-bottom: 1px solid #b2ebf2;">
+                            <td style="padding: 0.22em 0.3em; font-weight: 600; white-space: nowrap; color: #00838f;"><code>name</code></td>
+                            <td style="padding: 0.22em 0.4em; color: #2c3e50;">Tool name · model invokes by it</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid #b2ebf2;">
+                            <td style="padding: 0.22em 0.3em; font-weight: 600; white-space: nowrap; color: #00838f;"><code>description</code></td>
+                            <td style="padding: 0.22em 0.4em; color: #2c3e50;"><strong>Critical</strong> · model decides "when to use" by it</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid #b2ebf2;">
+                            <td style="padding: 0.22em 0.3em; font-weight: 600; white-space: nowrap; color: #00838f;"><code>input_schema</code></td>
+                            <td style="padding: 0.22em 0.4em; color: #2c3e50;">Input JSON Schema (types / enums)</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 0.22em 0.3em; font-weight: 600; white-space: nowrap; color: #00838f;"><code>required</code></td>
+                            <td style="padding: 0.22em 0.4em; color: #2c3e50;">Required fields · others optional</td>
+                        </tr>
+                    </table>
+                    <p style="margin: 0.35em 0 0 0; font-size: 0.7em; color: #00695c;">Model only reads schema, not code · bad <code>description</code> = wrong tool calls</p>
+                </div>
+
+                <!-- ④ Calling sequence -->
+                <div style="background: #fff8e1; border-radius: 8px; padding: 0.7em 1em; border-left: 4px solid #ffc107;">
+                    <p style="font-weight: 700; margin: 0 0 0.35em 0; font-size: 0.92em;">④ Tool calling sequence · multi-turn LLM loop</p>
+                    <pre style="margin: 0; font-size: 0.72em; line-height: 1.55; background: transparent; color: #2c3e50; white-space: pre-wrap;">Turn 1: Model → emits tool_use {name, input}
+        ↑ "declares intent" only — no execution
+        Harness sees it → actually executes
+        (runs code / calls MCP) → gets result
+
+Turn 2: Harness puts tool_result back into
+        messages → model emits final text
+
+N tools → N+1 LLM turns
+Each turn resends full schemas + history
+(cache hits help a little)</pre>
+                    <p style="margin: 0.3em 0 0 0; font-size: 0.7em; color: #856404;"><strong>Key</strong>: Tool schemas are pushed to the model all at once. Why not lazy-load like Skill? Tool body is small (~1K each) — an extra LLM turn for lazy loading is not worth it</p>
+                </div>
+            </div>
+
+            <!-- ⑤ 7 common tool types (full width) -->
+            <div style="background: #f8f9fa; border-radius: 8px; padding: 0.7em 1.1em; border-left: 4px solid #9b59b6;">
+                <p style="font-weight: 700; margin: 0 0 0.4em 0; font-size: 0.92em;">⑤ 7 common tool types (by "functional form" · types 4-7 each fall into one of 1-3)</p>
+                <table style="width: 100%; font-size: 0.74em; border-collapse: collapse;">
+                    <thead>
+                        <tr style="border-bottom: 1.5px solid #9b59b6; color: #9b59b6;">
+                            <th style="text-align: left; padding: 0.2em 0.3em; width: 4%;">#</th>
+                            <th style="text-align: left; padding: 0.2em 0.3em; width: 24%;">Type</th>
+                            <th style="text-align: left; padding: 0.2em 0.3em; width: 32%;">Implementation site</th>
+                            <th style="text-align: left; padding: 0.2em 0.3em;">Examples</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr style="border-bottom: 1px solid #dee2e6;">
+                            <td style="padding: 0.22em 0.3em; font-weight: 600;">1</td>
+                            <td style="padding: 0.22em 0.3em;"><strong>Built-in tool</strong></td>
+                            <td style="padding: 0.22em 0.3em; color: #5a6268;">In-harness process · hardcoded</td>
+                            <td style="padding: 0.22em 0.3em; color: #5a6268;">Bash / Read / Edit / Grep / Glob (Claude Code core)</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid #dee2e6;">
+                            <td style="padding: 0.22em 0.3em; font-weight: 600;">2</td>
+                            <td style="padding: 0.22em 0.3em;"><strong>MCP tool</strong></td>
+                            <td style="padding: 0.22em 0.3em; color: #5a6268;">Local stdio or remote HTTP/SSE</td>
+                            <td style="padding: 0.22em 0.3em; color: #5a6268;">puppeteer-mcp · fetch-mcp · filesystem-mcp · sqlite-mcp</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid #dee2e6;">
+                            <td style="padding: 0.22em 0.3em; font-weight: 600;">3</td>
+                            <td style="padding: 0.22em 0.3em;"><strong>Inline tool</strong></td>
+                            <td style="padding: 0.22em 0.3em; color: #5a6268;">In-application process · Python/JS function registration</td>
+                            <td style="padding: 0.22em 0.3em; color: #5a6268;">def get_weather(): ... + client.tools.append</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid #dee2e6;">
+                            <td style="padding: 0.22em 0.3em; font-weight: 600;">4</td>
+                            <td style="padding: 0.22em 0.3em;"><strong>Sub-agent tool</strong> (LLM as tool)</td>
+                            <td style="padding: 0.22em 0.3em; color: #5a6268;">Spawn child LLM process / sub-session · counts as built-in</td>
+                            <td style="padding: 0.22em 0.3em; color: #5a6268;">Claude Code Agent tool · OpenAI Assistants sub-agent</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid #dee2e6;">
+                            <td style="padding: 0.22em 0.3em; font-weight: 600;">5</td>
+                            <td style="padding: 0.22em 0.3em;"><strong>HTTP API tool</strong> (wrap REST)</td>
+                            <td style="padding: 0.22em 0.3em; color: #5a6268;">Remote SaaS API · counts as inline or MCP</td>
+                            <td style="padding: 0.22em 0.3em; color: #5a6268;">Bing Search · Tavily · OpenWeatherMap · Slack API</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid #dee2e6;">
+                            <td style="padding: 0.22em 0.3em; font-weight: 600;">6</td>
+                            <td style="padding: 0.22em 0.3em;"><strong>Plugin tool</strong> (plugin system)</td>
+                            <td style="padding: 0.22em 0.3em; color: #5a6268;">Plugin code · same / child process · counts as MCP or built-in</td>
+                            <td style="padding: 0.22em 0.3em; color: #5a6268;">Claude Code plugins · Cursor MCP servers · Cline tools</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 0.22em 0.3em; font-weight: 600;">7</td>
+                            <td style="padding: 0.22em 0.3em;"><strong>Computer Use</strong> (Anthropic-specific)</td>
+                            <td style="padding: 0.22em 0.3em; color: #5a6268;">Operate mouse/keyboard/screenshots · counts as built-in</td>
+                            <td style="padding: 0.22em 0.3em; color: #5a6268;">Anthropic computer_20240117 · OpenAI Operator</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Slide 38: Appendix 3 · Skill internals -->
+        <div class="slide">
+            <div style="position: absolute; top: 30px; right: 30px; padding: 6px 14px; background: rgba(149,165,166,0.85); color: white; font-size: 0.85em; font-weight: 600; border-radius: 20px; letter-spacing: 0.04em; z-index: 1500;">📎 Appendix 3</div>
+            <h2>Skill Internals · Two-stage Lazy Load</h2>
+
+            <div style="background: #f8f9fa; border-radius: 8px; padding: 0.9em 1.4em; margin-bottom: 0.8em; border-left: 4px solid #ff9800;">
+                <p style="font-weight: 700; margin: 0 0 0.4em 0; font-size: 0.95em;">① A Skill is a human-written markdown file</p>
+                <p style="font-size: 0.85em; color: #5a6268; margin: 0 0 0.5em 0;">Each skill is one folder, the main doc is <code>SKILL.md</code>, frontmatter holds name / description / when-to-use · the model uses that at index time to decide "do I load this?"</p>
+                <pre style="margin: 0; font-size: 0.74em; line-height: 1.5; background: transparent; color: #2c3e50; white-space: pre-wrap;">~/.claude/skills/&lt;name&gt;/SKILL.md       ← user's machine · Anthropic default / Lark CLI / etc.
+node_modules/openclaw/skills/&lt;name&gt;/SKILL.md   ← OpenClaw's 22 bundled
+
+The 22 on Slide 17 = OpenClaw bundled
+(browser-automation · taskflow · obsidian · weather · meme-maker · peekaboo · clawhub ...)</pre>
+            </div>
+
+            <div style="background: #f8f9fa; border-radius: 8px; padding: 0.9em 1.4em; margin-bottom: 0.8em;">
+                <p style="font-weight: 700; margin: 0 0 0.5em 0; font-size: 0.95em;">② Why must Skill be two-stage? — body-size gap dictates the strategy</p>
+                <table style="width: 100%; font-size: 0.85em; border-collapse: collapse;">
+                    <thead>
+                        <tr style="border-bottom: 2px solid #0070F3; color: #0070F3;">
+                            <th style="text-align: left; padding: 0.4em 0;">Type</th>
+                            <th style="text-align: left;">Per-item size</th>
+                            <th style="text-align: left;">Inject all 22</th>
+                            <th style="text-align: left;">Strategy</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr style="border-bottom: 1px solid #dee2e6;">
+                            <td style="padding: 0.4em 0;"><strong>Skill index</strong> (frontmatter)</td>
+                            <td>~300 chars</td>
+                            <td style="color: #00a86b;">~6.7K chars (manageable)</td>
+                            <td style="color: #00a86b;">Push all to model at once</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 0.4em 0;"><strong>Skill full content</strong></td>
+                            <td>thousands ~ tens of thousands of chars</td>
+                            <td style="color: #c0392b; font-weight: 700;">Single one may hit 10K+ tokens</td>
+                            <td style="color: #c0392b;">Load only after activation</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.8em;">
+                <div style="background: #e8f5e9; border-radius: 8px; padding: 0.8em 1em; border-left: 4px solid #00a86b;">
+                    <p style="font-weight: 700; margin: 0 0 0.4em 0; font-size: 0.9em;">③ Tool path · 2 LLM turns</p>
+                    <pre style="margin: 0; font-size: 0.74em; line-height: 1.5; background: transparent; color: #2c3e50; white-space: pre-wrap;">Turn 1: Read tool schema → tool_use
+        Harness executes → tool_result
+Turn 2: Read result → emit text</pre>
+                </div>
+                <div style="background: #fff3cd; border-radius: 8px; padding: 0.8em 1em; border-left: 4px solid #ff9800;">
+                    <p style="font-weight: 700; margin: 0 0 0.4em 0; font-size: 0.9em;">③ Skill path · 3 LLM turns</p>
+                    <pre style="margin: 0; font-size: 0.74em; line-height: 1.5; background: transparent; color: #2c3e50; white-space: pre-wrap;">Turn 1: Read 22 skill indices → call Skill tool
+        Harness loads full SKILL.md
+Turn 2: Read skill instructions → tool_use (actual tool)
+Turn 3: Read result → emit text</pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- Slide 39: Appendix 4 · When to use Tool / When to use Skill -->
+        <div class="slide">
+            <div style="position: absolute; top: 30px; right: 30px; padding: 6px 14px; background: rgba(149,165,166,0.85); color: white; font-size: 0.85em; font-weight: 600; border-radius: 20px; letter-spacing: 0.04em; z-index: 1500;">📎 Appendix 4</div>
+            <h2>When to use a Tool / When to use a Skill</h2>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1em; margin-bottom: 0.8em;">
+                <div style="background: #e8f5e9; border-radius: 8px; padding: 0.9em 1.2em; border-left: 4px solid #00a86b;">
+                    <p style="font-weight: 700; margin: 0 0 0.4em 0; font-size: 0.95em; color: #00a86b;">✅ Tool is enough · no Skill needed</p>
+                    <p style="font-size: 0.85em; color: #5a6268; margin: 0 0 0.5em 0;"><strong>Exploratory task</strong> · multi-path · data-driven</p>
+                    <ul style="font-size: 0.85em; margin: 0; padding-left: 1.2em; color: #2c3e50;">
+                        <li><strong>Troubleshooting</strong> (ping / tracert / bgp / traffic / alarm in free combination)</li>
+                        <li><strong>Lookup</strong> (on-call / tickets / history)</li>
+                        <li><strong>Data analysis</strong> (read multi-source data → reason → conclude)</li>
+                    </ul>
+                    <p style="font-size: 0.8em; color: #7f8c8d; margin: 0.5em 0 0 0;">Prerequisite: clear tool descriptions + self-explanatory names</p>
+                </div>
+                <div style="background: #fff3cd; border-radius: 8px; padding: 0.9em 1.2em; border-left: 4px solid #ff9800;">
+                    <p style="font-weight: 700; margin: 0 0 0.4em 0; font-size: 0.95em; color: #ff9800;">⚠️ 3 scenarios where Skill is necessary</p>
+                    <ul style="font-size: 0.85em; margin: 0; padding-left: 1.2em; color: #2c3e50;">
+                        <li><strong>New tool-system conventions</strong> (model doesn't know by default, e.g. obsidian wikilink syntax)</li>
+                        <li><strong>Strict rule-based workflow</strong> (must follow N fixed steps · audit / compliance)</li>
+                        <li><strong>Special output format</strong> (must match a template)</li>
+                    </ul>
+                    <p style="font-size: 0.8em; color: #7f8c8d; margin: 0.5em 0 0 0;">Essence = injecting "domain knowledge the model doesn't have"</p>
+                </div>
+            </div>
+
+            <div style="background: #fdecea; border-radius: 8px; padding: 0.8em 1.4em; margin-bottom: 0.8em; border-left: 4px solid #c0392b;">
+                <p style="font-weight: 700; margin: 0 0 0.4em 0; font-size: 0.95em; color: #c0392b;">⚠️ The hidden time bomb of Skills · they go stale · the model won't self-correct</p>
+                <p style="font-size: 0.85em; color: #2c3e50; margin: 0;">SKILL.md is a <strong>system-level hard bias</strong> · the model trusts it by default · once the underlying tool upgrades / parameters change → if the skill doesn't follow → the model blindly follows the outdated manual and <strong>usually doesn't break out</strong>. Maintenance cost = continuously watching tool upgrades and updating docs = <strong>writing a skill means shouldering the "teach the AI" labor yourself</strong>.</p>
+            </div>
+
+            <div style="background: #e3f2fd; border-radius: 8px; padding: 0.9em 1.4em; border-left: 4px solid #0070F3;">
+                <p style="font-weight: 700; margin: 0 0 0.4em 0; font-size: 0.95em;">🎯 Our choice: claudesdkagent uses <strong style="color: #0070F3;">0 skills</strong></p>
+                <p style="font-size: 0.85em; color: #2c3e50; margin: 0 0 0.5em 0;">All views (/pz with 42 tools / /zb with 5 / chitchat with 0) are <strong>pure tool combinations</strong>, no skill used. Network operations = mostly exploratory troubleshooting · tool system + view dispatch + model free composition is enough.</p>
+                <p style="font-size: 0.95em; color: #0070F3; margin: 0.6em 0 0 0; font-weight: 700; text-align: center;">"Good enough tool system + clear descriptions = the model wires it together itself"<br><span style="font-size: 0.82em; color: #5a6268; font-weight: 400;">Skills are for "domains the model doesn't know", not for "I want to dodge teaching the model" (in fact the opposite — writing a skill means taking on the teaching job yourself)</span></p>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="slide-number">
+        <span id="current">1</span> / <span id="total">34</span>
+    </div>
+
+    <div class="progress">
+        <div class="progress-bar" id="progressBar" style="width: 52.7778%;"></div>
+    </div>
+
+    <div id="partBadge" style="position: fixed; top: 30px; left: 30px; padding: 6px 14px; background: rgba(102,126,234,0.92); color: white; font-size: 0.85em; font-weight: 600; border-radius: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.15); z-index: 1500; letter-spacing: 0.04em; display: none;"></div>
+
+    <div class="goto-box">
+        <span>Go to</span>
+        <input type="number" id="gotoInput" min="1" placeholder="page" onkeydown="if(event.key==='Enter') gotoPage()" max="34">
+        <span id="totalPages">/ 34</span>
+        <button onclick="gotoPage()">Go</button>
+    </div>
+
+    <div class="controls">
+        <button onclick="prevSlide()">← Prev</button>
+        <button onclick="nextSlide()">Next →</button>
+        <button id="editBtn" onclick="toggleEdit()" style="background: rgba(255,193,7,0.95);">✏️ Edit</button>
+        <button id="saveBtn" onclick="exportEdits()" style="background: rgba(40,167,69,0.95); color: white; display: none;">💾 Export HTML</button>
+    </div>
+
+    <div id="editTip" style="display:none; position: fixed; top: 20px; left: 50%; transform: translateX(-50%); background: #ffc107; color: #333; padding: 10px 20px; border-radius: 8px; font-size: 1.1em; box-shadow: 0 4px 12px rgba(0,0,0,0.2); z-index: 2000;">
+        ✏️ Edit mode · click text to modify · click "💾 Export HTML" to save · exit fullscreen first<br>
+        <span style="font-size: 0.85em;">⚠️ Edits live only in the browser · you must export to a file · otherwise lost on refresh</span>
+    </div>
+
+    <script>
+        let currentSlide = 0;
+        const slides = document.querySelectorAll('.slide');
+        const totalSlides = slides.length;
+
+        document.getElementById('total').textContent = totalSlides;
+        document.getElementById('totalPages').textContent = '/ ' + totalSlides;
+        document.getElementById('gotoInput').max = totalSlides;
+
+        // Part boundaries (0-indexed): 3-8 = Part 1, 9-25 = Part 2, 26-31 = Part 3
+        function partLabelFor(idx) {
+            if (idx >= 3 && idx <= 8) return 'Part 1 · Why build our own';
+            if (idx >= 9 && idx <= 25) return 'Part 2 · How we built it';
+            if (idx >= 26 && idx <= 31) return 'Part 3 · 5 lessons';
+            return null;
+        }
+
+        function showSlide(n) {
+            // 翻页前自动暂停视频(防之前播过的视频在后台继续响) · 退出全屏
+            const oldV = document.getElementById('agent-sdk-video');
+            if (oldV && !oldV.paused) oldV.pause();
+            if (document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+
+            slides[currentSlide].classList.remove('active');
+            currentSlide = (n + totalSlides) % totalSlides;
+            slides[currentSlide].classList.add('active');
+
+            document.getElementById('current').textContent = currentSlide + 1;
+            document.getElementById('progressBar').style.width =
+                ((currentSlide + 1) / totalSlides * 100) + '%';
+
+            // Part badge 同步
+            const badge = document.getElementById('partBadge');
+            const label = partLabelFor(currentSlide);
+            if (label) { badge.textContent = label; badge.style.display = 'block'; }
+            else { badge.style.display = 'none'; }
+
+            // 持久化:记住当前页 · 刷新后回到这一页
+            try { localStorage.setItem('ppt_currentSlide', String(currentSlide)); } catch(e) {}
+        }
+
+        // 启动时恢复上次的页
+        try {
+            const saved = parseInt(localStorage.getItem('ppt_currentSlide') || '0', 10);
+            if (saved > 0 && saved < totalSlides) {
+                slides[0].classList.remove('active');
+                currentSlide = saved;
+                slides[currentSlide].classList.add('active');
+                document.getElementById('current').textContent = currentSlide + 1;
+                document.getElementById('progressBar').style.width =
+                    ((currentSlide + 1) / totalSlides * 100) + '%';
+            }
+            // 启动时也同步一次 Part badge
+            const badge = document.getElementById('partBadge');
+            const label = partLabelFor(currentSlide);
+            if (label) { badge.textContent = label; badge.style.display = 'block'; }
+        } catch(e) {}
+
+        function gotoPage() {
+            const input = document.getElementById('gotoInput');
+            const n = parseInt(input.value, 10);
+            if (!isNaN(n) && n >= 1 && n <= totalSlides) {
+                showSlide(n - 1);
+                input.value = '';
+                input.blur();
+            }
+        }
+
+        function nextSlide() {
+            showSlide(currentSlide + 1);
+        }
+
+        function prevSlide() {
+            showSlide(currentSlide - 1);
+        }
+
+        // 键盘控制(编辑模式下禁用)
+        document.addEventListener('keydown', (e) => {
+            if (editMode) return;  // 编辑时不拦键盘 · 让用户输入
+            if (e.key === ' ') {
+                // 视频页 + video 元素存在 → 空格归视频 play/pause(不翻页)
+                const v = document.getElementById('agent-sdk-video');
+                const active = document.querySelector('.slide.active');
+                if (v && active && active.contains(v)) {
+                    e.preventDefault();
+                    if (v.paused) v.play().catch(()=>{}); else v.pause();
+                    return;
+                }
+                e.preventDefault();
+                nextSlide();
+            } else if (e.key === 'ArrowRight') {
+                e.preventDefault();
+                nextSlide();
+            } else if (e.key === 'ArrowLeft') {
+                e.preventDefault();
+                prevSlide();
+            } else if (e.key === 'Home') {
+                e.preventDefault();
+                showSlide(0);
+            } else if (e.key === 'End') {
+                e.preventDefault();
+                showSlide(totalSlides - 1);
+            }
+        });
+
+        // ===== 编辑模式 =====
+        let editMode = false;
+        function toggleEdit() {
+            editMode = !editMode;
+            const slides = document.querySelectorAll('.slide');
+            const editBtn = document.getElementById('editBtn');
+            const saveBtn = document.getElementById('saveBtn');
+            const tip = document.getElementById('editTip');
+
+            slides.forEach(s => {
+                s.contentEditable = editMode ? 'true' : 'false';
+                s.style.outline = editMode ? '3px dashed #ffc107' : 'none';
+                s.spellcheck = false;
+            });
+
+            if (editMode) {
+                editBtn.innerHTML = '🔒 Exit Edit';
+                editBtn.style.background = 'rgba(220,53,69,0.95)';
+                editBtn.style.color = 'white';
+                saveBtn.style.display = 'inline-block';
+                tip.style.display = 'block';
+                setTimeout(() => { tip.style.display = 'none'; }, 8000);
+            } else {
+                editBtn.innerHTML = '✏️ Edit';
+                editBtn.style.background = 'rgba(255,193,7,0.95)';
+                editBtn.style.color = '#333';
+                saveBtn.style.display = 'none';
+                tip.style.display = 'none';
+            }
+        }
+
+        function exportEdits() {
+            const slides = document.querySelectorAll('.slide');
+            slides.forEach(s => {
+                s.removeAttribute('contenteditable');
+                s.removeAttribute('spellcheck');
+                s.style.removeProperty('outline');
+                if (!s.getAttribute('style')) s.removeAttribute('style');
+            });
+            const editBtn = document.getElementById('editBtn');
+            const saveBtn = document.getElementById('saveBtn');
+            const tip = document.getElementById('editTip');
+            if (editBtn) { editBtn.innerHTML = '✏️ Edit'; editBtn.setAttribute('style', 'background: rgba(255,193,7,0.95);'); }
+            if (saveBtn) { saveBtn.setAttribute('style', 'background: rgba(40,167,69,0.95); color: white; display: none;'); }
+            if (tip) tip.setAttribute('style', 'display:none; position: fixed; top: 20px; left: 50%; transform: translateX(-50%); background: #ffc107; color: #333; padding: 10px 20px; border-radius: 8px; font-size: 1.1em; box-shadow: 0 4px 12px rgba(0,0,0,0.2); z-index: 2000;');
+            const html = '<!DOCTYPE html>\n<html lang="en">\n' +
+                document.documentElement.innerHTML
+                + '\n</html>';
+            const blob = new Blob([html], {type: 'text/html;charset=utf-8'});
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'physical-network-ai-agent_edited_' + new Date().toISOString().slice(0,19).replace(/[:T]/g,'-') + '.html';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            slides.forEach(s => { s.contentEditable = 'true'; });
+            alert('✅ Exported to Downloads folder · replace the original file with the exported one');
+        }
+
+        // 触摸滑动支持(横向 + 纵向都能翻页)
+        let touchStartX = 0, touchStartY = 0;
+
+        document.addEventListener('touchstart', (e) => {
+            touchStartX = e.changedTouches[0].screenX;
+            touchStartY = e.changedTouches[0].screenY;
+        });
+
+        document.addEventListener('touchend', (e) => {
+            if (editMode) return;
+            const dx = e.changedTouches[0].screenX - touchStartX;
+            const dy = e.changedTouches[0].screenY - touchStartY;
+            if (Math.abs(dx) > Math.abs(dy)) {
+                // 横向为主
+                if (dx < -50) nextSlide();
+                if (dx > 50) prevSlide();
+            } else {
+                // 纵向为主:上滑(dy<0)→下一页 · 下滑(dy>0)→上一页
+                if (dy < -50) nextSlide();
+                if (dy > 50) prevSlide();
+            }
+        });
+
+        // 自定义双击检测翻页(2026-06-09 改):浏览器原生 dblclick 容易吃丢 · 自己用 mousedown 间隔判
+        // 左键双击 → 下一页 · 右键双击 → 上一页 · 单击不翻页(防误触)
+        // 排除控制条按钮 / 输入框 / 超链接 / 跳页输入 / 视频卡
+        // 选中文字时不翻页 · 允许用户复制
+        const _dbl = { lastBtn: -1, lastTime: 0, WINDOW: 400 };  // ms
+        function _shouldIgnore(e) {
+            if (editMode) return true;
+            if (e.target.closest('button, input, a, .controls, .goto-box, .progress, .video-card, video')) return true;
+            const sel = window.getSelection();
+            if (sel && sel.toString().length > 0) return true;
+            return false;
+        }
+        document.addEventListener('mousedown', (e) => {
+            if (_shouldIgnore(e)) return;
+            const now = Date.now();
+            if (e.button === _dbl.lastBtn && (now - _dbl.lastTime) <= _dbl.WINDOW) {
+                if (e.button === 0) nextSlide();      // 左键双击 → 下一页
+                else if (e.button === 2) prevSlide(); // 右键双击 → 上一页
+                _dbl.lastBtn = -1;
+                _dbl.lastTime = 0;
+            } else {
+                _dbl.lastBtn = e.button;
+                _dbl.lastTime = now;
+            }
+        });
+        // 右键单击的浏览器默认菜单一律阻止(否则会盖住 PPT)· 但不在此触发翻页
+        document.addEventListener('contextmenu', (e) => {
+            if (_shouldIgnore(e)) return;
+            e.preventDefault();
+        });
+
+        // OpenClaw 版本发布数据(2026-04-01 ~ 2026-05-31 · 按周聚合)
+        // 数据源:github.com/openclaw/openclaw/releases
+        let releaseChartInstance = null;
+        function renderReleaseChart() {
+            const ctx = document.getElementById('releaseChart');
+            if (!ctx || typeof Chart === 'undefined' || releaseChartInstance) return;
+            releaseChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['4/1-4/7', '4/8-4/14', '4/15-4/21', '4/22-4/28', '4/29-5/5', '5/6-5/12', '5/13-5/19', '5/20-5/26', '5/27-5/31'],
+                    datasets: [{
+                        label: 'OpenClaw releases per week',
+                        data: [5, 8, 10, 12, 8, 6, 10, 8, 9],
+                        backgroundColor: 'rgba(231, 76, 60, 0.7)',
+                        borderColor: 'rgba(231, 76, 60, 1)',
+                        borderWidth: 2
+                    }, {
+                        label: 'Healthy industry baseline (1-2 per week)',
+                        data: [1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5],
+                        type: 'line',
+                        borderColor: 'rgba(46, 204, 113, 0.9)',
+                        backgroundColor: 'rgba(46, 204, 113, 0.1)',
+                        borderWidth: 3,
+                        borderDash: [8, 4],
+                        pointRadius: 0,
+                        fill: false
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: { font: { size: 14 } }
+                        },
+                        title: {
+                            display: true,
+                            text: 'OpenClaw release frequency · past 2 months',
+                            font: { size: 16, weight: 'bold' }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: { display: true, text: 'Releases (incl. beta)', font: { size: 13 } },
+                            ticks: { font: { size: 12 } }
+                        },
+                        x: {
+                            title: { display: true, text: 'Week', font: { size: 13 } },
+                            ticks: { font: { size: 11 } }
+                        }
+                    }
+                }
+            });
+        }
+
+        // 当切到 slide 4(问题 1)时画图
+        const originalShowSlide = showSlide;
+        showSlide = function(n) {
+            originalShowSlide(n);
+            if (currentSlide === 3) {  // slide 4(下标 3)
+                setTimeout(renderReleaseChart, 100);
+            }
+        };
+        // 初始化时如果就在 slide 4 · 也画
+        if (currentSlide === 3) {
+            setTimeout(renderReleaseChart, 200);
+        }
+
+        // Claude Agent SDK 视频播放 · 点击 thumbnail 切换为 native video
+        // 2026-06-09 v2:vtt 字幕 inline 解析 · 自渲染叠加(file:// 下 <track> 被 CORS 拒载 · 字号也比原生大,演讲场景看得清)
+        function playAgentSdkVideo() {
+            const card = document.getElementById('agent-sdk-video-card');
+            if (!card) return;
+            const videoSrc = 'reference/Claude Agent SDK 介绍片段/Claude Agent SDK 介绍片段.mp4';
+            const vttRaw = (document.getElementById('agent-sdk-zh-vtt') || {}).textContent || '';
+            const cues = parseVtt(vttRaw);
+            card.innerHTML = `
+                <div class="video-thumb" id="agent-sdk-thumb" style="cursor: default;">
+                    <video id="agent-sdk-video" controls controlsList="nofullscreen" preload="metadata" style="display:block;">
+                        <source src="${encodeURI(videoSrc)}" type="video/mp4">
+                    </video>
+                    <div class="video-subtitle" id="agent-sdk-sub"></div>
+                    <button class="video-fs-btn" id="agent-sdk-fs" title="Fullscreen (subtitles sync)">
+                        <svg viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>
+                    </button>
+                    <div id="agent-sdk-video-err" style="display:none; position:absolute; inset:0; background:rgba(0,0,0,0.85); color:#fff; padding:2em; text-align:center; align-items:center; justify-content:center; flex-direction:column;">
+                        <p style="font-size:1.4em; margin-bottom:1em;">⚠️ Browser can't play local video</p>
+                        <p style="font-size:1em; opacity:0.85;">Please use "Play via IINA" or "YouTube link" below</p>
+                    </div>
+                </div>
+            `;
+            const v = document.getElementById('agent-sdk-video');
+            const sub = document.getElementById('agent-sdk-sub');
+            const err = document.getElementById('agent-sdk-video-err');
+            const thumb = document.getElementById('agent-sdk-thumb');
+            const fsBtn = document.getElementById('agent-sdk-fs');
+            v.addEventListener('error', () => {
+                console.error('[agent-sdk video] load error:', v.error);
+                err.style.display = 'flex';
+            });
+            // 字幕同步:timeupdate 每秒 ~4 次 · 二分查找当前 cue
+            v.addEventListener('timeupdate', () => {
+                const t = v.currentTime;
+                const cue = cues.find(c => t >= c.start && t < c.end);
+                sub.textContent = cue ? cue.text : '';
+            });
+            // 自定义全屏:全屏 .video-thumb 容器(字幕跟着进全屏)
+            fsBtn.addEventListener('click', () => {
+                if (document.fullscreenElement) {
+                    document.exitFullscreen();
+                } else {
+                    thumb.requestFullscreen().catch(e => console.error('[fs] err:', e));
+                }
+            });
+            // 兜底:如果用户用键盘 f 键或别的方式让 video 自己全屏 · 拦截改全屏父容器
+            v.addEventListener('webkitbeginfullscreen', (e) => {
+                e.preventDefault();
+                thumb.requestFullscreen();
+            });
+            v.play().catch(e => {
+                console.error('[agent-sdk video] play() rejected:', e);
+                err.style.display = 'flex';
+            });
+        }
+
+        // 简版 WEBVTT 解析:返回 [{start, end, text}]
+        function parseVtt(raw) {
+            const cues = [];
+            const blocks = raw.replace(/\r/g, '').split(/\n\s*\n/);
+            for (const block of blocks) {
+                const lines = block.split('\n').filter(l => l.trim().length > 0);
+                const tIdx = lines.findIndex(l => l.includes('-->'));
+                if (tIdx === -1) continue;
+                const m = lines[tIdx].match(/(\d+):(\d+):(\d+)\.(\d+)\s*-->\s*(\d+):(\d+):(\d+)\.(\d+)/);
+                if (!m) continue;
+                const sec = (h, mn, s, ms) => (+h) * 3600 + (+mn) * 60 + (+s) + (+ms) / 1000;
+                const start = sec(m[1], m[2], m[3], m[4]);
+                const end   = sec(m[5], m[6], m[7], m[8]);
+                const text = lines.slice(tIdx + 1).join('\n');
+                if (text) cues.push({ start, end, text });
+            }
+            return cues;
+        }
+    </script>
+
+
+
+
+
+
+    <!-- demo fallback player · in case of on-stage failure · hidden by default · click badge to trigger -->
+    <video id="demo-fallback-player" style="display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 9999; background: #000;" controls></video>
+    <script>
+        function playDemo(src) {
+            var p = document.getElementById('demo-fallback-player');
+            p.src = src;
+            p.style.display = 'block';
+            p.play();
+            if (p.requestFullscreen) p.requestFullscreen();
+            else if (p.webkitRequestFullscreen) p.webkitRequestFullscreen();
+        }
+        document.addEventListener('fullscreenchange', function() {
+            if (!document.fullscreenElement) {
+                var p = document.getElementById('demo-fallback-player');
+                if (p && p.style.display === 'block') {
+                    p.pause();
+                    p.style.display = 'none';
+                    p.src = '';
+                }
+            }
+        });
+        document.addEventListener('webkitfullscreenchange', function() {
+            if (!document.webkitFullscreenElement) {
+                var p = document.getElementById('demo-fallback-player');
+                if (p && p.style.display === 'block') {
+                    p.pause();
+                    p.style.display = 'none';
+                    p.src = '';
+                }
+            }
+        });
+    </script>
+</body>
+</html>
