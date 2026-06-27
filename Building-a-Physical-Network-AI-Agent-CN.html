@@ -1,0 +1,2450 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>物理网 AI Agent 开发经验分享</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        .slides-container {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .slide {
+            display: none;
+            background: white;
+            border-radius: 12px;
+            padding: 80px 100px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+            width: 95vw;
+            height: 85vh;
+            overflow-y: auto;
+            animation: fadeIn 0.5s;
+        }
+
+        .slide.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        h1 {
+            font-size: 3.5em;
+            font-weight: 700;
+            color: #2c3e50;
+            margin-bottom: 0.5em;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+        }
+
+        h2 {
+            font-size: 2.8em;
+            font-weight: 700;
+            color: #34495e;
+            margin-bottom: 0.8em;
+        }
+
+        h3 {
+            font-size: 2em;
+            font-weight: 600;
+            color: #7f8c8d;
+            margin-bottom: 0.5em;
+        }
+
+        p {
+            font-size: 1.5em;
+            line-height: 1.8;
+            color: #2c3e50;
+            margin-bottom: 0.8em;
+        }
+
+        ul {
+            list-style: none;
+            margin: 1em 0;
+        }
+
+        li {
+            font-size: 1.4em;
+            line-height: 1.8;
+            color: #2c3e50;
+            margin: 0.5em 0;
+            padding-left: 1.5em;
+            position: relative;
+        }
+
+        li::before {
+            content: "▸";
+            color: #667eea;
+            font-weight: bold;
+            position: absolute;
+            left: 0;
+        }
+
+        code {
+            font-family: 'Monaco', 'Menlo', monospace;
+            background: #f8f9fa;
+            padding: 0.2em 0.5em;
+            border-radius: 3px;
+            color: #e74c3c;
+            font-size: 0.9em;
+        }
+
+        pre {
+            background: #2c3e50;
+            color: #ecf0f1;
+            padding: 1.5em;
+            border-radius: 8px;
+            font-size: 0.9em;
+            line-height: 1.6;
+            overflow-x: auto;
+            margin: 1em 0;
+        }
+
+        .problem {
+            background: #fff3cd;
+            border-left: 4px solid #ffc107;
+            padding: 1.5em;
+            margin: 1em 0;
+            border-radius: 4px;
+        }
+
+        .solution {
+            background: #d4edda;
+            border-left: 4px solid #28a745;
+            padding: 1.5em;
+            margin: 1em 0;
+            border-radius: 4px;
+        }
+
+        .highlight {
+            color: #e74c3c;
+            font-weight: 600;
+        }
+
+        .subtitle {
+            font-size: 1.5em;
+            color: #7f8c8d;
+            margin-top: 0.5em;
+        }
+
+        .author {
+            font-size: 1.2em;
+            color: #95a5a6;
+            margin-top: 2em;
+        }
+
+        .controls {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            display: flex;
+            gap: 15px;
+            z-index: 1000;
+        }
+
+        .controls button {
+            background: rgba(255,255,255,0.9);
+            border: none;
+            padding: 15px 25px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1.2em;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+            transition: all 0.3s;
+        }
+
+        .controls button:hover {
+            background: white;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.3);
+        }
+
+        .progress {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: rgba(0,0,0,0.2);
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: #667eea;
+            transition: width 0.3s;
+        }
+
+        .slide-number {
+            position: fixed;
+            bottom: 30px;
+            left: 30px;
+            color: white;
+            font-size: 1.2em;
+            background: rgba(0,0,0,0.3);
+            padding: 10px 20px;
+            border-radius: 8px;
+        }
+
+        /* 页码跳转输入框 */
+        .goto-box {
+            position: fixed;
+            top: 30px;
+            right: 30px;
+            background: rgba(255,255,255,0.95);
+            padding: 10px 15px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+            z-index: 1000;
+            font-size: 0.95em;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .goto-box input {
+            width: 50px;
+            padding: 6px 8px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 1em;
+            text-align: center;
+        }
+        .goto-box button {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.9em;
+        }
+        .goto-box button:hover { background: #5568d3; }
+
+        /* Claude Agent SDK 视频卡片 · YouTube 风格 */
+        .video-card {
+            width: 100%;
+            max-width: 880px;
+            margin: 0 auto 1.2em;
+        }
+        .video-thumb {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 16 / 9;
+            background: linear-gradient(135deg, #1a1a1a 0%, #2d2d2d 100%);
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            transition: all 0.3s;
+        }
+        .video-thumb:hover {
+            box-shadow: 0 15px 40px rgba(0,0,0,0.5);
+            transform: translateY(-3px);
+        }
+        .video-thumb:hover .yt-play-btn svg path:first-child {
+            fill: #ff0000;
+        }
+        .yt-play-btn {
+            transition: transform 0.3s;
+        }
+        .video-thumb:hover .yt-play-btn {
+            transform: scale(1.12);
+        }
+        .yt-thumb-title {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: linear-gradient(transparent, rgba(0,0,0,0.85));
+            color: #fff;
+            padding: 1.5em 1.2em 1em;
+            font-size: 1.3em;
+            line-height: 1.5;
+            text-align: left;
+        }
+        .video-fallback {
+            display: flex;
+            gap: 16px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-top: 0.6em;
+        }
+        .fb-btn {
+            display: inline-block;
+            padding: 12px 22px;
+            background: #667eea;
+            color: white;
+            text-decoration: none;
+            border-radius: 8px;
+            font-size: 1.05em;
+            font-weight: 500;
+            box-shadow: 0 3px 8px rgba(0,0,0,0.15);
+            transition: all 0.2s;
+        }
+        .fb-btn:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 12px rgba(0,0,0,0.25);
+        }
+        .fb-btn.yt {
+            background: #cc0000;
+        }
+        .fb-btn.yt:hover {
+            background: #aa0000;
+        }
+        .video-thumb video {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            background: #000;
+        }
+        /* 自渲染字幕叠加层 · 大字号防演讲场景看不清 */
+        .video-subtitle {
+            position: absolute;
+            left: 5%;
+            right: 5%;
+            bottom: 6%;
+            text-align: center;
+            font-size: 2.2em;
+            line-height: 1.4;
+            color: #fff;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.95), 0 0 8px rgba(0,0,0,0.85);
+            font-weight: 600;
+            pointer-events: none;
+            white-space: pre-line;
+        }
+        /* 自定义全屏按钮(右上角)· 替代 video 自带的全屏按钮 · 让字幕能跟进全屏 */
+        .video-fs-btn {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            width: 40px;
+            height: 40px;
+            background: rgba(0,0,0,0.55);
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.2s;
+            z-index: 10;
+        }
+        .video-fs-btn:hover {
+            background: rgba(0,0,0,0.85);
+        }
+        .video-fs-btn svg {
+            width: 22px;
+            height: 22px;
+            fill: #fff;
+        }
+        /* 全屏时字幕字号放大 · 屏幕变大字幕也跟着变大 */
+        .video-thumb:fullscreen { background: #000; }
+        .video-thumb:fullscreen .video-subtitle {
+            font-size: 3.2em;
+            bottom: 8%;
+        }
+
+        /* demo 兜底徽章 · 跟"现场演示"绿徽章合体 · 现场翻车点击播预录 */
+        .demo-badge {
+            color: #00a86b;
+            border: 1px solid #00a86b;
+            border-radius: 4px;
+            padding: 1px 8px;
+            cursor: pointer;
+            transition: background 0.15s;
+            user-select: none;
+        }
+        .demo-badge:hover { background: rgba(0, 168, 107, 0.08); }
+        .demo-badge .demo-play { font-size: 0.75em; opacity: 0.6; margin-left: 0.3em; }
+    </style>
+</head>
+<body>
+    <div class="slides-container">
+        
+        <!-- Slide 1: 封面 -->
+        <div class="slide active" style="position: relative; padding: 0px;">
+            <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -58%); width: 90%; text-align: center;">
+                <h1 style="font-size: 4em; line-height: 1.2; margin: 0 0 0.6em 0;">物理网 AI Agent<br>开发经验分享</h1>
+                <p style="font-size: 1.9em; color: #4a5568; margin: 0; line-height: 1.4;">从 OpenClaw 到自建 Agent 的实战之路</p>
+            </div>
+            <div style="position: absolute; bottom: 90px; left: 80px;">
+                <p style="font-size: 1.5em; color: #2c3e50; margin: 0; line-height: 1.4;">王晓辉</p>
+                <p style="font-size: 1.3em; color: #5a6268; margin: 0; line-height: 1.4;">某云计算公司 · 物理网团队</p>
+            </div>
+            <p style="position: absolute; bottom: 35px; left: 80px; right: 80px; font-size: 0.78em; color: #95a5a6; margin: 0;">© 2026, 物理网团队. All rights reserved.</p>
+        </div>
+
+        <!-- Slide 2 (新): 开场问题 · Claude Code 0% vs 17% -->
+        <div class="slide">
+            <h3 style="text-align: center; color: #000;">
+                <strong style="color: #d63031;">问题:</strong>
+                为什么我只对 ClaudeCode 讲了一句话,Context 窗口就 <span style="color: #d63031; font-weight: 800;">0%</span> 飙到 <span style="color: #d63031; font-weight: 800;">17%</span> 了?
+            </h3>
+
+            <!-- 左右两栏 终端截图 -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1em; margin-top: 0.9em;">
+
+                <!-- 左:启动状态 -->
+                <div>
+                    <p style="font-size: 0.9em; color: #5a6268; margin: 0 0 0.4em 0; font-weight: 600;">① 刚启动 · 还没说话</p>
+                    <pre style="background: #ffffff; color: #1a1a1a; border: 1px solid #e8e8e8; border-radius: 8px; padding: 0.9em 1.1em; font-size: 0.7em; line-height: 1.55; margin: 0; font-family: 'SF Mono', Menlo, Monaco, Consolas, monospace; white-space: pre; overflow-x: auto;">╭─── Claude Code v2.1.116 ────────────╮
+│                                     │
+│         Welcome back!               │
+│                                     │
+│           ▐▛███▜▌                   │
+│          ▝▜█████▛▘                  │
+│            ▘▘ ▝▝                    │
+│                                     │
+│  Haiku 4.5 · API Usage Billing      │
+│   ~/Downloads/ai-script/test        │
+│                                     │
+╰─────────────────────────────────────╯
+
+
+
+
+
+
+
+
+──────────────────────────────────────
+❯
+──────────────────────────────────────
+  <span style="color: #5fc4a8;">[Haiku 4.5]</span> <span style="color: #888;">│</span> <span style="color: #a89545;">test</span>
+  <span style="color: #888;">Context</span> <span style="color: #cccccc;">░░░░░░░░░░</span> <span style="color: #6cbf4f; font-weight: 700;">0%</span>
+  <span style="color: #888;">1 CLAUDE.md | 2 hooks</span>
+  <span style="color: #d96f96;">⏵⏵ bypass permissions on</span> <span style="color: #888;">(shift+tab to cycle)</span></pre>
+                </div>
+
+                <!-- 右:发了一句"你好"后 -->
+                <div>
+                    <p style="font-size: 0.9em; color: #5a6268; margin: 0 0 0.4em 0; font-weight: 600;">② 只说了一句「你好啊」</p>
+                    <pre style="background: #ffffff; color: #1a1a1a; border: 1px solid #e8e8e8; border-radius: 8px; padding: 0.9em 1.1em; font-size: 0.7em; line-height: 1.55; margin: 0; font-family: 'SF Mono', Menlo, Monaco, Consolas, monospace; white-space: pre; overflow-x: auto;">╭─── Claude Code v2.1.116 ────────────╮
+│                                     │
+│         Welcome back!               │
+│                                     │
+│           ▐▛███▜▌                   │
+│          ▝▜█████▛▘                  │
+│            ▘▘ ▝▝                    │
+│                                     │
+│  Haiku 4.5 · API Usage Billing      │
+│   ~/Downloads/ai-script/test        │
+│                                     │
+╰─────────────────────────────────────╯
+
+❯ 你好啊
+
+<span style="color: #0070F3;">⏺</span> 你好呀！👋
+
+  有什么我可以帮助你的吗？是要继续之前的
+  项目工作，还是有新的任务？
+
+──────────────────────────────────────
+❯
+──────────────────────────────────────
+  <span style="color: #5fc4a8;">[Haiku 4.5]</span> <span style="color: #888;">│</span> <span style="color: #a89545;">test</span> <span style="color: #888;">│ ⏱️  &lt;1m</span>
+  <span style="color: #888;">Context</span> <span style="color: #6cbf4f;">██</span><span style="color: #cccccc;">░░░░░░░░</span> <span style="color: #d63031; font-weight: 700;">17%</span>
+  <span style="color: #888;">1 CLAUDE.md | 2 hooks</span>
+  <span style="color: #d96f96;">⏵⏵ bypass permissions on</span> <span style="color: #888;">(shift+tab to cycle)</span></pre>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Slide 3: 目录 -->
+        <div class="slide">
+            <h2>今天分享什么？</h2>
+            <ul>
+                <li>为什么要自建 Agent？</li>
+                <li>我们的 Agent 怎么做的？</li>
+                <li>开发过程中的 5 条经验</li>
+            </ul>
+        </div>
+
+        <!-- Slide 4: Part 1 标题 -->
+        <div class="slide">
+            <h2>Part 1</h2>
+            <h1>为什么要自建 Agent？</h1>
+            <p class="subtitle">OpenClaw 使用体验</p>
+        </div>
+
+        <!-- Slide 4: 问题1 -->
+        <div class="slide">
+            <h3>问题 1：版本管理混乱</h3>
+            <div class="problem" style="padding: 1em 1.5em;">
+                <p><strong>过去 2 个月发布 <span class="highlight" style="font-size: 1.5em;">76</span> 个版本 · 平均每天 1.3 个</strong></p>
+                <ul style="margin: 0.5em 0;">
+                    <li>升级后 Agent 启动失败</li>
+                    <li>配置丢失 · MCP 工具全挂</li>
+                    <li>记忆/人格丢失</li>
+                    <li>社区普遍反馈：干脆不升级了</li>
+                </ul>
+            </div>
+            <div style="background: white; padding: 1em; border-radius: 8px; border: 1px solid #dee2e6; margin-top: 1em;">
+                <canvas id="releaseChart" style="max-height: 260px; display: block; box-sizing: border-box; height: 260px; width: 1202px;" width="2404" height="520"></canvas>
+            </div>
+            <p style="font-size: 0.7em; color: #95a5a6; text-align: right; margin-top: 0.5em;">
+                数据源:github.com/openclaw/openclaw/releases · 2026-04-01 ~ 2026-05-31
+            </p>
+        </div>
+
+        <!-- Slide 5: 问题2 -->
+        <div class="slide">
+            <h3>问题 2：上下文管理不灵活</h3>
+            <div class="problem">
+                <p><strong>所有对话塞在一个 context 里</strong></p>
+                <ul>
+                    <li>值班查询需要保留上下文吗？</li>
+                    <li>查完值班再排障，需要带着值班的 context 吗？</li>
+                    <li>之前的解法：一个功能一个群 → 群聊爆炸</li>
+                </ul>
+            </div>
+            <div style="background: #ffeaa7; padding: 1.2em; margin-top: 1em; border-radius: 8px; border-left: 4px solid #fdcb6e;">
+                <p style="font-size: 1.1em; margin-bottom: 0.5em;"><strong>📊 官方 Issue #9157 实测:</strong></p>
+                <p style="font-size: 1.3em; color: #d63031; font-weight: 700;">
+                    "Workspace file injection wastes <span style="font-size: 1.4em;">93.5%</span> of token budget"
+                </p>
+                <p style="font-size: 0.95em; color: #2d3436; margin-top: 0.5em;">
+                    每条消息重复注入 ~35,600 tokens 的静态上下文
+                </p>
+                <p style="font-size: 0.75em; color: #636e72; margin-top: 0.5em; text-align: right;">
+                    <a href="https://github.com/openclaw/openclaw/issues/9157" target="_blank" style="color: #0066cc; text-decoration: none; border-bottom: 1px dashed #0066cc;">github.com/openclaw/openclaw/issues/9157 ↗</a>
+                </p>
+            </div>
+            <p style="margin-top: 1em; font-size: 0.95em; color: #2d3436;">
+                单次浪费看不痛 —— 但 <strong>× 部门人数 × 使用频次 × 全年</strong>，就是一条失控的成本曲线。<span class="highlight">部门级工具，需算清楚经济账。</span>
+            </p>
+        </div>
+
+        <!-- Slide 6: 问题3 -->
+        <div class="slide">
+            <h3>问题 3：模型切换不灵活</h3>
+            <div class="problem">
+                <p><strong>OpenClaw 的模型机制 = 固定主模型 + 故障备用</strong></p>
+                <ul>
+                    <li>配 1 个 default model · 所有对话都用它</li>
+                    <li>备用模型只在主模型挂了才切</li>
+                    <li>切模型只能手动 <code>/model</code> · 不能按任务自动路由</li>
+                    <li><strong>没法根据成本需求灵活编排模型</strong>(简单任务用便宜模型省钱 · 复杂任务上贵模型保质量)</li>
+                </ul>
+            </div>
+            <div style="background: #f8d7da; padding: 1.2em; margin-top: 1em; border-radius: 8px; border-left: 4px solid #dc3545;">
+                <p style="font-size: 1.1em; margin-bottom: 0.5em;"><strong>🚨 官方 Issue #50387:</strong></p>
+                <p style="font-size: 1em;">"Auto model routing by task type within a single channel"</p>
+                <p style="font-size: 1.3em; color: #d63031; font-weight: 700; margin-top: 0.5em;">
+                    官方答复:<span style="background: #d63031; color: white; padding: 0.1em 0.5em; border-radius: 4px;">closed as not planned</span>
+                </p>
+                <p style="font-size: 0.75em; color: #636e72; margin-top: 0.5em; text-align: right;">
+                    github.com/openclaw/openclaw/issues/50387
+                </p>
+            </div>
+        </div>
+
+        <!-- Slide 7: 问题4 -->
+        <div class="slide">
+            <h3>问题 4：Anthropic 屏蔽第三方 Harness</h3>
+            <div class="problem">
+                <p><strong>2026-04-04 起 · Anthropic 官方公告:</strong></p>
+                <p style="font-size: 1.1em; color: #d63031; font-weight: 600; margin-top: 0.5em;">
+                    Claude 订阅用户无法再用 OpenClaw 等第三方 harness
+                </p>
+                <ul style="margin-top: 0.8em;">
+                    <li>必须改用 pay-as-you-go 单独计费</li>
+                    <li>Anthropic 给一次性 credit 补偿</li>
+                    <li>OpenClaw 创始人已投奔 OpenAI</li>
+                </ul>
+            </div>
+            <div style="background: #f8d7da; padding: 1em; border-radius: 8px; margin-top: 1em; border-left: 4px solid #dc3545;">
+                <p style="font-size: 0.95em;"><strong>Hacker News 热议:</strong></p>
+                <p style="font-size: 0.9em; font-style: italic; color: #2d3436; margin-top: 0.3em;">
+                    "this is about Anthropic subsidizing their own tools<br>to keep people on their platform"
+                </p>
+                <p style="font-size: 0.75em; color: #636e72; margin-top: 0.5em; text-align: right;">
+                    news.ycombinator.com/item?id=47633396 · 钛媒体报道
+                </p>
+            </div>
+            <div style="background: #fff3cd; padding: 0.8em; border-radius: 8px; margin-top: 0.8em; border-left: 4px solid #ffc107;">
+                <p style="font-size: 0.95em;">
+                    根本原因:OpenClaw 每轮对话注入大量 context · token 消耗远超官方 Claude Code
+                </p>
+            </div>
+        </div>
+
+        <!-- Slide 8: 结论 -->
+        <div class="slide">
+            <h3>结论</h3>
+            <div class="solution">
+                <p><strong>OpenClaw 更适合个人助手</strong></p>
+                <p>部门级生产工具需要：</p>
+                <ul>
+                    <li>稳定性（不能频繁升级崩溃）</li>
+                    <li>精细化 context 管理（TTFT、Token、准确度）</li>
+                    <li>灵活的模型编排（根据功能选择合适模型）</li>
+                </ul>
+            </div>
+            <p style="margin-top: 0.8em; font-size: 0.95em; color: #2d3436;">
+                个人 OK —— 但 <strong>部门 / 条线 / 公司 铺开使用</strong>，token 浪费曲线上涨。
+            </p>
+            <p style="margin-top: 0.8em; font-size: 1.3em;">→ 启动自建 Agent</p>
+        </div>
+
+        <!-- Slide 9: Part 2 标题 -->
+        <div class="slide">
+            <h2>Part 2</h2>
+            <h1>我们的 Agent 怎么做的？</h1>
+            <p class="subtitle">基于 Claude Agent SDK 的自建 harness</p>
+            <ul style="margin-top: 1.5em;">
+                <li>技术选型</li>
+                <li>架构设计</li>
+                <li>Token 优化</li>
+            </ul>
+        </div>
+
+        <!-- Slide 9.5: 什么是 Claude Agent SDK · Erik Schluntz 1 分钟介绍 -->
+        <div class="slide">
+            <h2 style="margin-bottom: 0.3em;">什么是 Claude Agent SDK?</h2>
+            <p class="subtitle" style="margin-bottom: 1.2em;">Erik Schluntz · Anthropic 团队 · 1 分钟介绍</p>
+
+            <div class="video-card" id="agent-sdk-video-card">
+                <a href="https://www.youtube.com/watch?v=uhJJgc-0iTQ&amp;t=199s" target="_blank" style="display:block; text-decoration:none;">
+                    <div class="video-thumb" style="cursor:pointer;">
+                        <div class="yt-play-btn">
+                            <svg width="68" height="48" viewBox="0 0 68 48">
+                                <path d="M66.52 7.74c-.78-2.93-2.49-5.41-5.42-6.19C55.79.13 34 0 34 0S12.21.13 6.9 1.55c-2.93.78-4.63 3.26-5.42 6.19C.06 13.05 0 24 0 24s.06 10.95 1.48 16.26c.78 2.93 2.49 5.41 5.42 6.19C12.21 47.87 34 48 34 48s21.79-.13 27.1-1.55c2.93-.78 4.64-3.26 5.42-6.19C67.94 34.95 68 24 68 24s-.06-10.95-1.48-16.26z" fill="#f00"></path>
+                                <path d="M45 24L27 14v20" fill="#fff"></path>
+                            </svg>
+                        </div>
+                        <div class="yt-thumb-title">
+                            ▶ Claude Agent SDK · Erik Schluntz<br>
+                            <span style="font-size: 0.75em; opacity: 0.85;">点击在 YouTube 观看 · 3:19-4:59</span>
+                        </div>
+                    </div>
+                </a>
+            </div>
+
+            <!-- 中文字幕 · inline 避免 file:// CORS 拒载 -->
+            <script type="text/plain" id="agent-sdk-zh-vtt">
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:02.000
+- 对,如果你是开发者
+
+2
+00:00:02.000 --> 00:00:04.340
+正在用 Claude 构建 agent
+
+3
+00:00:04.340 --> 00:00:06.170
+我们最近看到一个东西非常受欢迎
+
+4
+00:00:06.170 --> 00:00:07.790
+就是 Claude Code SDK
+
+5
+00:00:07.790 --> 00:00:09.170
+能不能给我们讲讲它是什么
+
+6
+00:00:09.170 --> 00:00:11.900
+以及你看到开发者们是怎么用它的?
+
+7
+00:00:11.900 --> 00:00:13.820
+- 好,我们对开发者们
+
+8
+00:00:13.820 --> 00:00:15.410
+使用 Claude Code SDK 这件事感到非常兴奋
+
+9
+00:00:15.410 --> 00:00:18.470
+这个东西在以前是这样的:
+
+10
+00:00:18.470 --> 00:00:21.590
+如果你想构建一个编程 agent,或者任何 agent
+
+11
+00:00:21.590 --> 00:00:23.990
+你都得从零开始
+
+12
+00:00:23.990 --> 00:00:26.360
+就只有一个 API 端点
+
+13
+00:00:26.360 --> 00:00:29.180
+你得自己写循环,自己造全部工具
+
+14
+00:00:29.180 --> 00:00:31.190
+自己实现工具的执行
+
+15
+00:00:31.190 --> 00:00:34.520
+处理文件交互,处理 MCP 交互
+
+16
+00:00:34.520 --> 00:00:37.940
+而我们其实已经把这一切都内置在 Claude Code 里了
+
+17
+00:00:37.940 --> 00:00:39.590
+尽管它叫 Claude Code
+
+18
+00:00:39.590 --> 00:00:42.290
+但 Claude Code 本质上是一个通用 agent
+
+19
+00:00:42.290 --> 00:00:44.030
+只不过它最常被用来做编程
+
+20
+00:00:44.030 --> 00:00:47.480
+我们现在鼓励大量开发者
+
+21
+00:00:47.480 --> 00:00:49.580
+把这个 SDK 作为他们自己 agent 循环的核心
+
+22
+00:00:49.580 --> 00:00:52.040
+这样他们就不用花很多时间
+
+23
+00:00:52.040 --> 00:00:55.400
+重新发明轮子,而我们已经花了大量时间
+
+24
+00:00:55.400 --> 00:00:58.190
+把这个核心 agent 循环打磨得非常完善
+
+25
+00:00:58.190 --> 00:01:00.050
+开发者可以直接用
+
+26
+00:01:00.050 --> 00:01:02.150
+然后只需要补上他们自己的工具
+
+27
+00:01:02.150 --> 00:01:04.460
+用来实现自己业务的逻辑
+
+28
+00:01:04.460 --> 00:01:06.680
+或者通过 MCP 接入他们需要的能力
+
+29
+00:01:06.680 --> 00:01:09.020
+- 对,所以它提供了一种可定制性
+
+30
+00:01:09.020 --> 00:01:11.600
+让你可以把编程相关的部分剥离掉
+
+31
+00:01:11.600 --> 00:01:12.433
+- 没错
+- 然后
+
+32
+00:01:12.433 --> 00:01:15.080
+放入任何你需要的 prompt 或工具
+
+33
+00:01:15.080 --> 00:01:17.120
+它们正好可以嵌入到这个脚手架里
+
+34
+00:01:17.120 --> 00:01:18.740
+- 是的,我觉得人们
+
+35
+00:01:18.740 --> 00:01:20.840
+用 Claude Code 做的事情五花八门
+
+36
+00:01:20.840 --> 00:01:23.450
+我自己用 Claude Code 做过最奇怪的一件事
+
+37
+00:01:23.450 --> 00:01:25.400
+是让它帮我规划了一次约会
+
+38
+00:01:25.400 --> 00:01:27.200
+我让它做了一堆网络搜索
+
+39
+00:01:27.200 --> 00:01:29.480
+帮我找了附近有意思的活动和餐厅
+
+40
+00:01:29.480 --> 00:01:32.660
+完全跟代码无关,但它工具齐全
+
+41
+00:01:32.660 --> 00:01:33.500
+- 那次约会怎么样?
+
+42
+00:01:33.500 --> 00:01:34.760
+- 挺不错的
+
+43
+00:01:34.760 --> 00:01:36.200
+非常好
+- Claude 干得好?
+
+44
+00:01:36.200 --> 00:01:37.310
+- 是的,去了 Filoli Gardens
+
+45
+00:01:37.310 --> 00:01:38.690
+然后附近一家中餐馆
+
+46
+00:01:38.690 --> 00:01:40.000
+- 哇,可以
+- Claude 干得不错
+            </script>
+        </div>
+
+        <!-- Slide 10: 技术选型 -->
+        <div class="slide">
+            <h3>技术选型</h3>
+            <div class="solution">
+                <p><strong>基于 Claude Agent SDK</strong></p>
+                <ul>
+                    <li>Anthropic 提供 Claude Agent SDK + Claude Code</li>
+                    <li>Claude Code 是基于 SDK 的参考实现</li>
+                    <li>我们直接用 SDK 构建自己的 harness</li>
+                </ul>
+            </div>
+            <div style="background: #fff3cd; padding: 1em 1.5em; border-radius: 8px; margin-top: 1em; border-left: 4px solid #ffc107;">
+                <p style="font-size: 1em; margin-bottom: 0.4em;">
+                    <strong>🏛 业界共识:Agent 框架自己搭 · 不用第三方做好的成品</strong>
+                </p>
+                <ul style="margin: 0.3em 0; font-size: 0.92em; line-height: 1.7;">
+                    <li>
+                        <strong>Anthropic</strong> · <a href="https://code.claude.com/docs/en/agent-sdk/overview" target="_blank" style="color: #0066cc; text-decoration: none; border-bottom: 1px dashed #0066cc;">Claude Agent SDK ↗</a>
+                        <span style="color: #5a6268;">— 给 SDK 当地基 · 鼓励自建 harness</span>
+                    </li>
+                    <li>
+                        <strong>OpenAI</strong> · <a href="https://developers.openai.com/api/docs/guides/agents" target="_blank" style="color: #0066cc; text-decoration: none; border-bottom: 1px dashed #0066cc;">Agents SDK ↗</a>
+                        <span style="color: #5a6268;">— 强调"应用自己掌控编排"</span>
+                    </li>
+                    <li>
+                        <strong>Google</strong> · <a href="https://adk.dev/agents/" target="_blank" style="color: #0066cc; text-decoration: none; border-bottom: 1px dashed #0066cc;">Agent Development Kit (ADK) ↗</a>
+                        <span style="color: #5a6268;">— 多语言支持 · 多模型可接(Gemini/Claude/...)</span>
+                    </li>
+                    <li>
+                        <strong>AWS</strong> · <a href="https://strandsagents.com/" target="_blank" style="color: #0066cc; text-decoration: none; border-bottom: 1px dashed #0066cc;">Strands Agents SDK ↗</a>
+                        <span style="color: #5a6268;">— 官方定位 "open source agent harness SDK"</span>
+                    </li>
+                </ul>
+                <p style="font-size: 0.92em; margin-top: 0.5em; color: #2c3e50; line-height: 1.6;">
+                    <strong>→ AI 四大门派都只给 SDK · 不做成品通用harness</strong><br>
+                    <span style="color: #5a6268;">OpenClaw 是社区搭的成品 · 跟官方推荐的路线相反</span></p>
+            </div>
+        </div>
+
+        <style>
+            .arch-flow { max-width: 680px; margin: 0.3em auto 0; }
+            .arch-box { background: #f4f5fc; border-radius: 14px; padding: 0.7em 1.1em; text-align: center; }
+            .arch-box .bt { display: block; font-weight: 700; color: #2c3e50; font-size: 1.5em; line-height: 1.4; }
+            .arch-box .bl { display: block; color: #6b7280; font-size: 1.1em; line-height: 1.6; }
+            .arch-arrow { text-align: center; color: #b9bff0; font-size: 1.6em; line-height: 1; margin: 0.1em 0; }
+            .arch-title-badge { display: inline-flex; align-items: center; gap: 0.35em; }
+            .arch-title-badge .num { display: inline-flex; align-items: center; justify-content: center; width: 1.1em; height: 1.1em; border-radius: 50%; background: #667eea; color: #fff; font-size: 0.85em; }
+            .func-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8em; max-width: 680px; margin: 0.5em auto 0; }
+            .arch-pill { background: #f4f5fc; border-radius: 999px; padding: 0.7em 1.3em; font-size: 1.5em; font-weight: 600; color: #2c3e50; display: flex; align-items: center; gap: 0.6em; }
+            .arch-note { font-size: 1.2em; color: #8b93a7; text-align: center; line-height: 1.6; margin-top: 0.6em; }
+        </style>
+
+        <!-- Slide 11: 架构 · 技术栈 -->
+        <div class="slide">
+            <h3><span class="arch-title-badge">架构设计 · <span class="num">1</span> · 技术栈</span></h3>
+            <div class="arch-flow">
+                <div class="arch-box"><span class="bt">用户层</span><span class="bl">企微 / 飞书 / Telegram / Web</span></div>
+                <div class="arch-arrow">↓</div>
+                <div class="arch-box"><span class="bt">自建 Harness</span><span class="bl">网关 / 视图　·　context / sticky　·　安全 / 限流 / 日志</span></div>
+                <div class="arch-arrow">↓</div>
+                <div class="arch-box"><span class="bt">Claude Agent SDK</span><span class="bl">Anthropic 官方 · 编排接口</span></div>
+                <div class="arch-arrow">↓</div>
+                <div class="arch-box"><span class="bt">Claude Code</span><span class="bl">SDK 底层调用 · 真正驱动模型对话</span></div>
+                <div class="arch-arrow">↓</div>
+                <div class="arch-box"><span class="bt">模型层</span><span class="bl">Anthropic / Google / OpenAI / Deepseek / GLM ....</span></div>
+            </div>
+        </div>
+
+        <!-- Slide 12: 架构 · 消息流转 -->
+        <div class="slide">
+            <h3><span class="arch-title-badge">架构设计 · <span class="num">2</span> · 消息流转</span></h3>
+            <div class="arch-flow">
+                <div class="arch-box"><span class="bt">企业微信消息</span></div>
+                <div class="arch-arrow">↓</div>
+                <div class="arch-box"><span class="bt">入口层（Pre-LLM）</span><span class="bl">help / stop / exit　·　硬编码 · 毫秒响应</span></div>
+                <div class="arch-arrow">↓</div>
+                <div class="arch-box"><span class="bt">网关层（LLM功能判断）</span><span class="bl">意图判断　·　sticky 视图判断</span></div>
+                <div class="arch-arrow">↓</div>
+                <div class="arch-box"><span class="bt">功能层（独立上下文）</span><div style="display: inline-block; text-align: left;"><span class="bl"><strong>值班查询</strong>:便宜模型 + 上下文不保留 + 执行后退出</span><span class="bl"><strong>故障处理</strong>:便宜模型 + 24h 上下文 + 30 min 连续对话保活</span><span class="bl"><strong>方案评审</strong>:高级模型（开启思考）+ 上下文不保留 + 初审&amp;复审</span></div></div>
+            </div>
+        </div>
+
+        <!-- Slide 13: 架构 · 业务功能视图 -->
+        <div class="slide">
+            <h3><span class="arch-title-badge">架构设计 · <span class="num">3</span> · 业务功能视图</span></h3>
+            <div class="func-grid">
+                <div class="arch-pill">⏰<span>值班查询</span></div>
+                <div class="arch-pill">🔧<span>故障处理</span></div>
+                <div class="arch-pill">📝<span>方案评审</span></div>
+                <div class="arch-pill">📅<span>变更审核</span></div>
+                <div class="arch-pill">🚨<span>消息订阅</span></div>
+                <div class="arch-pill">💬<span>闲聊</span></div>
+            </div>
+            <p class="arch-note">......</p>
+            <p class="arch-note">每个视图独立编排：独立 prompt · 独立 tool · 独立模型 · 独立上下文</p>
+        </div>
+
+        <!-- Slide 21.1: Token 优化(Part 2 子标题) -->
+        <div class="slide">
+            <h3>Token 优化</h3>
+            <p style="margin-top: 0.4em; color: #5a6268;">省下的每一个 token，都是钱</p>
+        </div>
+
+        <!-- Slide 21.2: OpenClaw 对 token 的浪费 · 4 个源头(2026-06-03 latest528 实测) -->
+        <div class="slide">
+            <h3>OpenClaw 对 token 的浪费</h3>
+            <p style="font-size: 0.9em; color: #5a6268; margin: -0.1em 0 0.7em;">
+                浪费的不是某一个地方 —— 是发给 LLM 的 <strong>4 个字段同时在烧</strong>。
+            </p>
+
+            <!-- 顶部总数据卡(用 latest528 干净环境实测) -->
+            <div style="background: #ffeaa7; padding: 0.8em 1.2em; border-radius: 8px; border-left: 4px solid #fdcb6e; margin-bottom: 0.9em;">
+                <p style="margin: 0; font-size: 1.02em;"><strong>OpenClaw 2026.5.28 干净环境(空 ~/.claude/skills/)· 一句「你好」实测</strong></p>
+                <p style="margin: 0.15em 0 0.2em; font-size: 1.45em; color: #d63031; font-weight: 700;">22,847 token　·　有效占比 <span style="font-size: 1.1em;">0.08%</span></p>
+                <p style="margin: 0; font-size: 0.82em; color: #2d3436;">99.92% 是 OpenClaw 默认行为塞进去的 —— 不是你装的 skill 也不是你写的配置　<a href="https://github.com/openclaw/openclaw/issues/9157" target="_blank" style="color: #0066cc; text-decoration: none; border-bottom: 1px dashed #0066cc; font-size: 0.92em;">官方 Issue #9157 ↗</a></p>
+                <p style="margin: 0.4em 0 0; font-size: 0.78em; color: #5a6268;">📟 命令:<code style="background: #fff; padding: 1px 6px; border-radius: 3px; font-size: 0.95em;">bash scripts/oc_demo.sh -new "你好"</code>　<span style="color: #00a86b;">→ 完整拆解 + 现场演示见 <strong>第 20 页</strong></span></p>
+            </div>
+
+            <!-- 4 卡片指控(实测拆解) -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.7em;">
+                <div style="background: #fdecea; border-radius: 8px; padding: 0.7em 0.9em; border-left: 4px solid #0070f3;">
+                    <p style="margin: 0; font-weight: 700; color: #0070f3; font-size: 1em;">① <code style="background: #fff; color: #0070f3; font-size: 0.85em;">system</code> 烧 · workspace 注入</p>
+                    <p style="margin: 0.25em 0 0; font-size: 0.9em; color: #2d3436;">OpenClaw 启动自动塞进 7 个"角色记忆".md (AGENTS/SOUL/TOOLS/IDENTITY/USER/HEARTBEAT/BOOTSTRAP) —— <strong>~7,500 token · 33%</strong></p>
+                </div>
+                <div style="background: #fdecea; border-radius: 8px; padding: 0.7em 0.9em; border-left: 4px solid #00875a;">
+                    <p style="margin: 0; font-weight: 700; color: #00875a; font-size: 1em;">② <code style="background: #fff; color: #00875a; font-size: 0.85em;">system</code> 烧 · 框架头 + tools + skills</p>
+                    <p style="margin: 0.25em 0 0; font-size: 0.9em; color: #2d3436;">OpenClaw 框架自带 33 个 tool schema + 22 个 skill 索引 + 通用 Agent 行为规则 —— <strong>~15,000 token · 66%</strong></p>
+                </div>
+                <div style="background: #fdecea; border-radius: 8px; padding: 0.7em 0.9em; border-left: 4px solid #d63031;">
+                    <p style="margin: 0; font-weight: 700; color: #d63031; font-size: 1em;">③ <code style="background: #fff; color: #d63031; font-size: 0.85em;">messages</code> 烧 · 出厂税永远在</p>
+                    <p style="margin: 0.25em 0 0; font-size: 0.9em; color: #2d3436;">OpenClaw 有 auto-compaction 兜底压缩历史，但默认<strong>预留 2 万 token 给当前轮</strong> —— 基建 23k + reserve 20k = <strong>43k 出厂税</strong>，在 200k 窗口里<strong>占 21%</strong>。每轮都在烧基建。</p>
+                </div>
+                <div style="background: #fdecea; border-radius: 8px; padding: 0.7em 0.9em; border-left: 4px solid #b8860b;">
+                    <p style="margin: 0; font-weight: 700; color: #b8860b; font-size: 1em;">④ <code style="background: #fff; color: #b8860b; font-size: 0.85em;">model</code> 烧 · 单价拉满</p>
+                    <p style="margin: 0.25em 0 0; font-size: 0.9em; color: #2d3436;">简单查询也直奔默认模型 —— <strong>不按任务难度选便宜模型</strong>，单价直接顶配。</p>
+                </div>
+            </div>
+
+            <p style="margin-top: 0.9em; font-size: 0.95em; color: #2d3436;">
+                <strong>① + ② = 99.92%</strong>(workspace 注入 + 框架头) · 这是开箱即用、用户没改任何配置的默认行为。再叠加 ③ 出厂税永远在 + ④ 单价不区分，<span class="highlight">单次看不痛 —— 但 × 部门人数 × 使用频次 × 全年，就是指数级失控</span>。
+            </p>
+            <p style="margin-top: 0.5em; font-size: 0.78em; color: #7f8c8d; font-style: italic;">
+                ※ 这不是 OpenClaw 一家的问题。Hermes Agent 2026-05-31 也因"默认预装 100+ 个 skills、技能名和描述全塞进上下文"被开发者公开炮轰 —— 通用 harness 范式的系统性问题。<a href="https://mp.weixin.qq.com/s/NCLEQiaXjQKjnZ29VUWy2g" target="_blank" style="color: #0066cc; text-decoration: none; border-bottom: 1px dashed #0066cc;">井底之硅 ↗</a>
+            </p>
+        </div>
+
+        <!-- Slide 21.25: 铺垫页 · 发给 LLM 的请求长什么样(挪到 5 步清单之前) -->
+        <div class="slide">
+            <h3>LLM 请求里的这 4 个字段到底是什么？</h3>
+            <div style="display: flex; gap: 1.2em; align-items: stretch;">
+
+                <!-- 左：4 字段总览 -->
+                <div style="flex: 1.1; background: #f1f3f5; border-radius: 8px; padding: 0.9em 1.1em;">
+                    <p style="margin: 0 0 0.6em; font-weight: 700; color: #495057; font-size: 1.05em;">API 请求结构</p>
+                    <table style="width: 100%; font-size: 0.92em; border-collapse: collapse;">
+                        <tbody>
+                        <tr style="border-bottom: 1px solid #dee2e6;">
+                            <td style="padding: 0.5em 0.4em; font-weight: 700; color: #0070f3; width: 9.5em;"><code style="background: #fff; color: #0070f3;">system</code> <span style="font-weight: 400; color: #7f8c8d; font-size: 0.85em;">(system prompt)</span></td>
+                            <td style="padding: 0.5em 0.4em;">整块文本：你是谁、遵守什么规则、输出什么格式</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid #dee2e6;">
+                            <td style="padding: 0.5em 0.4em; font-weight: 700; color: #00875a;"><code style="background: #fff; color: #00875a;">tools</code></td>
+                            <td style="padding: 0.5em 0.4em;">工具说明书数组（每个 tool 的 schema）</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid #dee2e6;">
+                            <td style="padding: 0.5em 0.4em; font-weight: 700; color: #d63031;"><code style="background: #fff; color: #d63031;">messages</code></td>
+                            <td style="padding: 0.5em 0.4em;">用户说的话 + 历史对话</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 0.5em 0.4em; font-weight: 700; color: #b8860b;"><code style="background: #fff; color: #b8860b;">model</code></td>
+                            <td style="padding: 0.5em 0.4em;">用哪个模型（Deepseek-v4-flash / Sonnet ...）</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                    <p style="margin: 0.7em 0 0; font-size: 0.85em; color: #7f8c8d;">
+                        前 3 个字段按 token 计费 → 影响<strong>用量</strong>；<code style="font-size: 0.92em;">model</code> 字段决定<strong>单价</strong>。<strong>用量 × 单价 = 总成本。</strong>
+                    </p>
+                </div>
+
+                <!-- 右：system prompt 拆解 -->
+                <div style="flex: 1; background: #e7f1ff; border-radius: 8px; padding: 0.9em 1.1em; border-left: 4px solid #0070f3;">
+                    <p style="margin: 0 0 0.6em; font-weight: 700; color: #0070f3; font-size: 1.05em;">展开 <code style="background: #fff; color: #0070f3;">system</code> 字段</p>
+                    <div style="background: #fff; border-radius: 6px; padding: 0.7em 0.9em; margin-bottom: 0.6em;">
+                        <p style="margin: 0; font-size: 0.92em; color: #d63031; font-weight: 700;">① SDK 内置 preset</p>
+                        <p style="margin: 0.15em 0 0; font-size: 0.85em; color: #5a6268;">"通用 Agent 操作手册"<br><span style="color: #d63031; font-weight: 700;">~19,000 token</span> · 简单任务用不上</p>
+                    </div>
+                    <div style="background: #fff; border-radius: 6px; padding: 0.7em 0.9em;">
+                        <p style="margin: 0; font-size: 0.92em; color: #00875a; font-weight: 700;">② 我们自己写的业务规则</p>
+                        <p style="margin: 0.15em 0 0; font-size: 0.85em; color: #5a6268;">"你是值班视图、只调 X 工具..."<br><span style="color: #00875a; font-weight: 700;">~几百 token</span> · 每个视图自己一份</p>
+                    </div>
+                    <p style="margin: 0.7em 0 0; font-size: 0.85em; color: #5a6268;">
+                        <strong>FULL 模式</strong> = ① + ②　 <strong>LEAN 模式</strong> = 只发 ②
+                    </p>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Slide 21.3: 省 token 的 5 步 -->
+        <div class="slide">
+            <h3>自研Harness优化token的「5 步」</h3>
+            <div class="solution">
+                <ul style="line-height: 1.9;">
+                    <li><strong>第 1 步　精简System prompt</strong>&nbsp;— 砍掉官方系统头+优化功能描述</li>
+                    <li><strong>第 2 步　按需注入tool</strong>&nbsp;— 指定功能注入指定tool schema</li>
+                    <li><strong>第 3 步　上下文隔离</strong> — 每视图独立 context · 不全塞一框 · 互不污染</li>
+                    <li><strong>第 4 步　单次查询不背历史</strong> — 值班/查询类每轮 fresh · 不 resume</li>
+                    <li><strong>第 5 步　按任务路由模型</strong> — 简单任务走便宜模型、复杂任务走贵模型 · Right model for right task</li></ul></div>
+        </div>
+
+        <!-- Slide 21.4: LEAN preset 详解 -->
+        <div class="slide">
+            <h3>第 1 步：精简系统头（preset）</h3>
+            <p style="font-size: 0.82em; color: #7f8c8d; margin: -0.3em 0 0.8em;">
+                注：<strong>preset（系统提示词预设）是 Claude Agent SDK 官方机制</strong>；底层只有一个官方 <code>claude_code</code> preset。<strong>FULL / LEAN </strong>，代表「用不用官方那套系统头」两种策略。
+            </p>
+            <div class="solution">
+                <p><strong>区别就一件事：挂不挂那套官方系统头</strong></p>
+                <ul>
+                    <li><strong>FULL</strong>：挂 Claude Code 官方系统头 · <span class="highlight">每请求多背 ~19,000 token</span>（通用说明书，简单查询不需要）</li>
+                    <li><strong>LEAN</strong>：<span class="highlight">不挂</span> · 换成自定义的极简规则（身份 + 工具 + 输出）</li>
+                </ul>
+            </div>
+            <div style="background: #f1f3f5; border-radius: 8px; padding: 1em 1.3em; margin-top: 1em; border-left: 4px solid #495057;">
+                <p style="margin: 0; font-size: 1.05em;"><strong>为什么 OpenClaw 做不了这一步？</strong></p>
+                <p style="margin: 0.3em 0 0; font-size: 0.95em; color: #2d3436;">它的注入是 harness 内置的，用户改不了 —— <span class="highlight">能精简，是「自建 harness」才有的控制权</span>。</p>
+            </div>
+            <p style="margin-top: 1.2em; font-size: 1.05em;">简单任务不需要通用 Agent 的全套上下文 —— <strong>Right context for right task</strong>。</p>
+            <div style="margin-top: 1em; padding: 0.6em 0.9em; background: #f8f9fa; border-left: 4px solid #667eea; border-radius: 6px; font-size: 0.7em; line-height: 1.55; color: #2d3436;">
+                <p style="margin: 0 0 0.3em;">📖 <strong>官方系统头介绍：</strong>　<a href="https://code.claude.com/docs/en/agent-sdk/modifying-system-prompts" target="_blank" style="color: #0066cc; text-decoration: none; border-bottom: 1px dashed #0066cc;">Claude Agent SDK 官方文档 ↗</a></p>
+                <p style="margin: 0; color: #5a6268;"><code>claude_code</code> preset = the <strong>full system prompt</strong> that the Claude Code CLI uses, with：</p>
+                <ul style="margin: 0.25em 0 0 0; padding-left: 1.3em; color: #5a6268;">
+                    <li><strong>tool usage instructions</strong>　工具使用规范</li>
+                    <li><strong>code style and formatting guidelines</strong>　代码风格与格式</li>
+                    <li><strong>response tone and verbosity rules</strong>　语调与详略度规则</li>
+                    <li><strong>security and safety instructions</strong>　安全约束</li>
+                    <li><strong>context about working directory and environment</strong>　工作目录与环境上下文</li>
+                </ul>
+                <p style="margin: 0.4em 0 0; color: #5a6268;">→ 复杂工具编排 + 深度推理（如方案评审）保留 FULL；简单查询走 LEAN + 精准 hint 反而更稳。</p>
+            </div>
+        </div>
+
+        <!-- Slide 21.45: 三方对比 + 你好实测 -->
+        <div class="slide">
+            <h3>第 1 步：实测一句「你好」　<span class="demo-badge" style="font-size: 0.6em;" onclick="playDemo('reference/demo-videos/p21-hello.mp4')" title="翻车点这里播预录 demo">现场演示<span class="demo-play">▶</span></span></h3>
+            <p style="font-size: 0.9em; color: #5a6268; margin-bottom: 0.5em;">
+                OpenClaw 官方2月份认领这个Issue（Issue #9157，2026-02 提出、已修复关闭，声称首条降到 8,260）。但<strong>最新稳定版 2026.5.28</strong>、干净配置、全新会话实测 ——
+            </p>
+            <div style="display: flex; gap: 1em; margin-top: 0.3em;">
+                <div style="flex: 1; background: #fff3cd; border-radius: 8px; padding: 0.8em 1.2em; border-left: 4px solid #d63031;">
+                    <p style="font-size: 1em; margin-bottom: 0.2em;"><strong>OpenClaw</strong> · workspace 注入</p>
+                    <p style="font-size: 1.5em; font-weight: 700; color: #d63031; margin: 0;">22,000 + token</p>
+                </div>
+                <div style="flex: 1; background: #e8f5e9; border-radius: 8px; padding: 0.8em 1.2em; border-left: 4px solid #00a86b;">
+                    <p style="font-size: 1em; margin-bottom: 0.2em;"><strong>自建 Agent（LEAN）</strong> · 闲聊视图</p>
+                    <p style="font-size: 1.5em; font-weight: 700; color: #00a86b; margin: 0;">3,600 + token</p>
+                </div>
+            </div>
+
+            <p style="margin-top: 0.9em; font-size: 0.9em; color: #7f8c8d;">实例数据：</p>
+            <div style="display: flex; gap: 1em; margin-top: 0.3em;">
+                <pre style="flex: 1; font-size: 0.48em; line-height: 1.4; margin: 0; overflow-x: auto; background: #ffffff; color: #1a1a1a; border: 1px solid #e8e8e8; border-radius: 8px; padding: 0.8em 1em;">$ bash scripts/oc_demo.sh -new "你好"
+
+🦞 OpenClaw 2026.5.28 干净环境实测「你好」· 出厂自带 token 拆解
+
+  promptTokens = 22,856 token
+  System Prompt 31,893 字符 (≈ 9,702 token)
+     ├ 项目上下文(角色记忆): 14,075 字符 (≈ 4,281 token)
+     └ 通用 Agent 行为规则:  17,818 字符 (≈ 5,420 token)
+
+  ① workspace 7 个 .md · 14,075 字符 ≈ 4,281 token
+     AGENTS.md   8,048  SOUL.md      1,797
+     BOOTSTRAP   1,510  TOOLS.md       910
+     IDENTITY      693  USER.md        534
+     HEARTBEAT     151
+  ② Tool Schema 33 个  · 36,476 字符 ≈ 11,096 token
+     cron  7,359  message  5,929  browser 3,234
+     image_generate 2,264   video_generate 2,042 ...
+  ③ Skill 索引  22 个  · 6,761 字符 ≈ 2,056 token
+     browser-automation  taskflow  obsidian
+     weather  meme-maker  peekaboo  clawhub ...
+
+  ★ ①+②+③ = 17,433 + 通用 Agent 5,420 ≈ promptTokens 22,856 ✓</pre>
+                <pre style="flex: 1; font-size: 0.6em; line-height: 1.5; margin: 0; background: #ffffff; color: #1a1a1a; border: 1px solid #e8e8e8; border-radius: 8px; padding: 0.8em 1em;">企微 → agent-bot：你好
+
+💬 闲聊视图#
+你好！发 help 看完整清单 👋
+
+[网关层] glm-5-turbo · 18↑ / 77↓ tokens · ¥0.0018
+[功能层] glm-5-turbo · 3K↑ / 59↓ tokens · ¥0.0197
+📊 Context 3% · 健康</pre>
+            </div>
+
+            <div style="background: #fdecea; border-radius: 8px; padding: 0.7em 1.2em; margin-top: 0.9em; border-left: 4px solid #d63031;">
+                <p style="margin: 0; font-size: 0.95em;">
+                    <strong>两边都只回一两句招呼</strong>，但 input 差约 6 倍。OpenClaw 多吃的近 2 万 token <span class="highlight">没换来更好的回答，是纯架构性浪费</span>。
+                    <br>最新版实测还是 2.3 万 —— 官方声称的 8,260 并没有达到。
+                </p>
+            </div>
+        </div>
+
+        <!-- Slide 21.455: 第2步 按需注入 tool · 两种范式对照 -->
+        <div class="slide">
+            <h3>第 2 步：按需注入 tool —— 替 LLM 挑，还是让 LLM 自己挑</h3>
+            <p style="font-size: 0.88em; color: #5a6268; margin: -0.2em 0 0.8em;">
+                同一句「现在谁值班」、同一个 Deepseek-v4-flash —— 两种 agent 设计范式实测对照　<span class="demo-badge" style="font-size: 0.85em;" onclick="playDemo('reference/demo-videos/p22-tool-routing.mp4')" title="翻车点这里播预录 demo">现场演示<span class="demo-play">▶</span></span>
+            </p>
+            <div style="display: flex; gap: 1em; align-items: stretch;">
+
+                <!-- 列1 全量范式 -->
+                <div style="flex: 1; background: #fdecea; border-radius: 8px; border-top: 4px solid #d63031; padding: 0.7em 1em;">
+                    <p style="margin: 0; font-weight: 700; color: #d63031;">/pz 全量注入 · LLM 自挑</p>
+                    <p style="margin: 0.1em 0 0.4em; font-size: 0.82em; color: #5a6268;">
+                        <code style="font-size: 0.85em;">tools: []</code> → 自动挂 NRC 42 工具<br>
+                        LLM 看到 46 个 schema · 自己决定调哪几个
+                    </p>
+                    <table style="width: 100%; font-size: 0.92em; border-collapse: collapse;">
+                        <tbody>
+                        <tr><td style="padding: 0.25em 0;">tool schema 数</td><td style="text-align: right; color: #d63031; font-weight: 700;">46 个</td></tr>
+                        <tr><td style="padding: 0.25em 0;">LLM 来回轮数</td><td style="text-align: right;">4 轮</td></tr>
+                        <tr><td style="padding: 0.25em 0;">实际调用工具</td><td style="text-align: right;">3 次</td></tr>
+                        <tr><td style="padding: 0.25em 0;">输入 token</td><td style="text-align: right; color: #d63031; font-weight: 700;">20,245</td></tr>
+                        <tr><td style="padding: 0.25em 0;">响应时间</td><td style="text-align: right;">18.1 秒</td></tr>
+                        <tr><td style="padding: 0.25em 0;">单次成本</td><td style="text-align: right; color: #d63031; font-weight: 700;">$0.0826</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- 列2 精挑范式 -->
+                <div style="flex: 1; background: #e8f5e9; border-radius: 8px; border-top: 4px solid #00a86b; padding: 0.7em 1em;">
+                    <p style="margin: 0; font-weight: 700; color: #00875a;">/zb 按需注入 · harness 替选</p>
+                    <p style="margin: 0.1em 0 0.4em; font-size: 0.82em; color: #5a6268;">
+                        <code style="font-size: 0.85em;">tools: [query_duty_schedule, ...]</code><br>
+                        路由那一刻 harness 就把工具集挑好
+                    </p>
+                    <table style="width: 100%; font-size: 0.92em; border-collapse: collapse;">
+                        <tbody>
+                        <tr><td style="padding: 0.25em 0;">tool schema 数</td><td style="text-align: right; color: #00875a; font-weight: 700;">5 个</td></tr>
+                        <tr><td style="padding: 0.25em 0;">LLM 来回轮数</td><td style="text-align: right; color: #00875a; font-weight: 700;">2 轮</td></tr>
+                        <tr><td style="padding: 0.25em 0;">实际调用工具</td><td style="text-align: right; color: #00875a; font-weight: 700;">1 次</td></tr>
+                        <tr><td style="padding: 0.25em 0;">输入 token</td><td style="text-align: right; color: #00875a; font-weight: 700;">3,713</td></tr>
+                        <tr><td style="padding: 0.25em 0;">响应时间</td><td style="text-align: right; color: #00875a; font-weight: 700;">6.1 秒</td></tr>
+                        <tr><td style="padding: 0.25em 0;">单次成本</td><td style="text-align: right; color: #00875a; font-weight: 700;">$0.0141</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- 列3 差距 -->
+                <div style="flex: 0.55; background: #fff8e1; border-radius: 8px; border-top: 4px solid #ffc107; padding: 0.7em 1em;">
+                    <p style="margin: 0 0 1.6em; font-weight: 700; color: #b8860b;">差距</p>
+                    <table style="width: 100%; font-size: 0.92em; border-collapse: collapse;">
+                        <tbody>
+                        <tr><td style="padding: 0.25em 0;">工具数</td><td style="text-align: right; font-weight: 700;">9.2×</td></tr>
+                        <tr><td style="padding: 0.25em 0;">轮数</td><td style="text-align: right; font-weight: 700;">2×</td></tr>
+                        <tr><td style="padding: 0.25em 0;">调用次数</td><td style="text-align: right; font-weight: 700;">3×</td></tr>
+                        <tr><td style="padding: 0.25em 0;">input token</td><td style="text-align: right; color: #d63031; font-weight: 700;">5.5×</td></tr>
+                        <tr><td style="padding: 0.25em 0;">耗时</td><td style="text-align: right; font-weight: 700;">3×</td></tr>
+                        <tr><td style="padding: 0.25em 0;">成本</td><td style="text-align: right; color: #d63031; font-weight: 700;">5.9×</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <p style="font-size: 0.75em; color: #adb5bd; text-align: right; margin: 0.4em 0 0;">数据来源：agent-bot-dev 真实日志 · 2026-06-02 23:37-23:38</p>
+
+            <div class="solution" style="margin-top: 0.6em;">
+                <ul style="line-height: 1.6; font-size: 0.92em;">
+                    <li><strong>两种范式各有适用场景</strong> —— 复杂排障无法枚举工具组合，只能用全量+LLM 自挑；边界清晰的高频任务用精挑更精准、便宜、快。</li>
+                    <li><strong>但简单任务用全量范式天然贵 5-6 倍</strong> —— 这就是为什么 OpenClaw 一句"你好"也烧 2.3 万 token：通用 harness 不知道你要干啥，只能全挂。</li>
+                </ul>
+            </div>
+            <p style="margin-top: 0.5em; color: #5a6268;">部门级 agent 的优势：<strong>知道用户会用哪几个高频场景</strong>，把那几个做成精挑视图，把通用 harness 解决不了的成本问题解掉。</p>
+        </div>
+
+        <!-- Slide 21.46: 第3刀 上下文隔离 · 现场演示 -->
+        <div class="slide">
+            <h3>第 3 步：上下文隔离　<span class="demo-badge" style="font-size: 0.6em;" onclick="playDemo('reference/demo-videos/p23-context-isolation.mp4')" title="翻车点这里播预录 demo">现场演示<span class="demo-play">▶</span></span></h3>
+            <div class="solution">
+                <p><strong>每个视图独立 context —— 避免 context 越聊越大，不同功能无关内容互相泄露</strong></p>
+                <ol style="list-style: decimal; padding-left: 1.5em;">
+                    <li>在<strong>闲聊视图</strong>发：「今天天气很不错啊」</li>
+                    <li>切到<strong>值班视图</strong>问：「刚才我们聊了啥？」</li>
+                    <li>→ 值班视图<span class="highlight">答不出来</span></li>
+                </ol>
+            </div>
+            <p style="margin-top: 1em; color: #5a6268;">闲聊的上下文不会泄漏到值班 —— 像网络设备的 VRF，各自隔离。</p>
+        </div>
+
+        <!-- Slide 21.47: 第4刀 单次查询不背历史 · 现场演示 -->
+        <div class="slide">
+            <h3>第 4 步：单次查询不背历史　<span class="demo-badge" style="font-size: 0.6em;" onclick="playDemo('reference/demo-videos/p24-single-query.mp4')" title="翻车点这里播预录 demo">现场演示<span class="demo-play">▶</span></span></h3>
+            <div class="solution">
+                <p><strong>值班是「单次查询任务，查完即走」—— 每轮全新，无需记录上一轮聊天内容浪费Context</strong></p>
+                <ol style="list-style: decimal; padding-left: 1.5em;">
+                    <li>在<strong>值班视图</strong>发：「明天谁值班」（正常返回值班人员）</li>
+                    <li>紧接着问：「刚才我们聊了啥？」</li>
+                    <li>→ <span class="highlight">答不出来</span>（每轮 fresh，不 resume）</li>
+                </ol>
+            </div>
+            <p style="margin-top: 1em; color: #5a6268;">单次查询不需要记录上下文 —— token 该省省，该花花。</p>
+        </div>
+
+        <!-- Slide 21.48: 第5刀 按任务路由模型 · 现场演示 -->
+        <div class="slide">
+            <h3>第 5 步：按任务自动路由模型　<span class="demo-badge" style="font-size: 0.6em;" onclick="playDemo('reference/demo-videos/p25-auto-model-route.mp4')" title="翻车点这里播预录 demo">现场演示<span class="demo-play">▶</span></span></h3>
+            <div class="solution">
+                <p><strong>用户自然语言发起需求→ 意图层判断&nbsp;</strong><strong style="font-family: -apple-system, BlinkMacSystemFont, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, sans-serif;">→ 路由到对应功能+对应模型</strong></p>
+                <ul>
+                    <li>「你好」　→　<strong>闲聊视图</strong>（简单任务-便宜模型：Deepseek-v4-flash）</li>
+                    <li>「今天谁值班」　→　<strong>值班视图</strong>（简单任务-便宜模型：Deepseek-v4-flash）</li>
+                    <li>「审一下这篇割接方案 &lt;飞书文档 URL&gt;」　→　<strong>方案评审视图</strong>（复杂任务-高级模型：Sonnet4.6+Thinking）</li>
+                </ul>
+            </div>
+            <p style="margin-top: 1em; color: #5a6268;">根据任务类型自动匹配模型：简单任务走便宜模型、复杂任务走高级模型 —— Right model for right task。</p>
+            <p style="margin-top: 0.3em; color: #5a6268;">根据用户自然语言自动路由到指定功能，提升用户使用体验。</p>
+            <div style="background: #fff8e1; border-radius: 8px; padding: 0.9em 1.3em; margin-top: 1.2em; border-left: 5px solid #ffc107;">
+                <p style="margin: 0 0 0.3em; font-size: 1.05em; line-height: 1.7; color: #2d3436;"><strong style="color:#d63031;">🕳️ 坑点：意图层和功能层缓存池污染 → 答案质量漂移</strong></p>
+                <p style="margin: 0; font-size: 1.02em; line-height: 1.7; color: #5a6268;">意图层和功能层共用<strong>同一个 key + 同一个模型</strong>时，大模型服务端会把两层缓存混进同一个池、互相干扰 → 功能层答案质量漂移。<br><strong style="color:#00a86b;">✅ 规避：</strong>意图层单独配一个 key，缓存池物理隔离。或者两层使用完全不交叉的模型。</p>
+            </div>
+        </div>
+
+        <!-- Slide 21.5: 规模经济账 -->
+        <div class="slide">
+            <h3>规模经济账：用户越多，差距越大</h3>
+            <svg viewBox="0 0 640 360" style="width: 100%; max-width: 700px; display: block; margin: 0.5em auto;">
+                <!-- 坐标轴 -->
+                <line x1="70" y1="35" x2="70" y2="310" stroke="#b0b8c0" stroke-width="2"></line>
+                <line x1="70" y1="310" x2="605" y2="310" stroke="#b0b8c0" stroke-width="2"></line>
+                <polygon points="70,28 66,40 74,40" fill="#b0b8c0"></polygon>
+                <polygon points="612,310 600,306 600,314" fill="#b0b8c0"></polygon>
+                <!-- 轴标签 -->
+                <text x="58" y="28" text-anchor="end" font-size="15" fill="#5a6268" font-weight="600">总成本</text>
+                <text x="605" y="335" text-anchor="end" font-size="15" fill="#5a6268" font-weight="600">使用规模（用户 × 频次）</text>
+                <!-- OpenClaw 曲线（红 · 陡峭飙升） -->
+                <path d="M70,295 C 260,278 380,165 600,50" fill="none" stroke="#d63031" stroke-width="3.5"></path>
+                <!-- 自研曲线（绿 · 平缓） -->
+                <path d="M70,258 C 280,250 440,240 600,225" fill="none" stroke="#00a86b" stroke-width="3.5"></path>
+                <!-- 交叉点 -->
+                <circle cx="150" cy="258" r="5.5" fill="#2d3436"></circle>
+                <line x1="150" y1="258" x2="150" y2="310" stroke="#2d3436" stroke-width="1" stroke-dasharray="4 3"></line>
+                <text x="158" y="285" font-size="13" fill="#2d3436">交叉点后自建反超</text>
+                <!-- 曲线末端标注 -->
+                <text x="595" y="44" text-anchor="end" font-size="15" fill="#d63031" font-weight="700">OpenClaw · 线性飙升</text>
+                <text x="595" y="245" text-anchor="end" font-size="15" fill="#00a86b" font-weight="700">自建 Agent · 平缓</text>
+            </svg>
+            <p style="margin-top: 0.5em; font-size: 1.05em; text-align: center;">
+                <span class="highlight">前期工程投入略高，但规模上去后 —— 自建碾压，差距随规模拉大。</span>
+            </p>
+            <p style="margin-top: 0.6em; color: #5a6268; text-align: center;">
+                个人 → 部门 → 条线 → 公司：<strong>越往上铺，省得越多。</strong>
+            </p>
+        </div>
+
+        <!-- Slide 24: 功能全景表 -->
+        <div class="slide">
+            <h3>当前功能全景</h3>
+            <p style="font-size: 0.88em; color: #5a6268; margin: -0.2em 0 0.8em;">
+                统一入口（路由网关）+ 三个面向用户的功能视图 —— 按场景差异化配置模型、对话模式与会话策略。
+            </p>
+            <table style="width: 100%; border-collapse: collapse; font-size: 0.95em; margin-top: 0.4em;">
+                <thead>
+                    <tr style="background: #f1f3f5;">
+                        <th style="padding: 0.6em 0.8em; text-align: left; border-bottom: 2px solid #495057;">功能</th>
+                        <th style="padding: 0.6em 0.8em; text-align: left; border-bottom: 2px solid #495057;">定位</th>
+                        <th style="padding: 0.6em 0.8em; text-align: left; border-bottom: 2px solid #495057;">模型</th>
+                        <th style="padding: 0.6em 0.8em; text-align: left; border-bottom: 2px solid #495057;">对话模式</th>
+                        <th style="padding: 0.6em 0.8em; text-align: left; border-bottom: 2px solid #495057;">会话记忆</th>
+                        <th style="padding: 0.6em 0.8em; text-align: left; border-bottom: 2px solid #495057;">sticky</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr style="border-bottom: 1px solid #e9ecef;">
+                        <td style="padding: 0.7em 0.8em; font-weight: 700; color: #0070f3;">路由网关</td>
+                        <td style="padding: 0.7em 0.8em;">意图分发</td>
+                        <td style="padding: 0.7em 0.8em;">便宜模型<br><span style="font-size: 0.85em; color: #7f8c8d;">Deepseek-v4-flash</span></td>
+                        <td style="padding: 0.7em 0.8em; color: #7f8c8d;">—</td>
+                        <td style="padding: 0.7em 0.8em;">无</td>
+                        <td style="padding: 0.7em 0.8em; color: #7f8c8d;">—</td>
+                    </tr>
+                    <tr style="border-bottom: 1px solid #e9ecef;">
+                        <td style="padding: 0.7em 0.8em; font-weight: 700;">值班查询</td>
+                        <td style="padding: 0.7em 0.8em;">简单任务</td>
+                        <td style="padding: 0.7em 0.8em;">便宜模型<br><span style="font-size: 0.85em; color: #7f8c8d;">Deepseek-v4-flash</span></td>
+                        <td style="padding: 0.7em 0.8em;">单次对话</td>
+                        <td style="padding: 0.7em 0.8em;">无</td>
+                        <td style="padding: 0.7em 0.8em;">否</td>
+                    </tr>
+                    <tr style="border-bottom: 1px solid #e9ecef;">
+                        <td style="padding: 0.7em 0.8em; font-weight: 700;">故障处理</td>
+                        <td style="padding: 0.7em 0.8em;">复杂任务</td>
+                        <td style="padding: 0.7em 0.8em;">便宜模型<br><span style="font-size: 0.85em; color: #7f8c8d;">Deepseek-v4-flash</span></td>
+                        <td style="padding: 0.7em 0.8em;">连续对话</td>
+                        <td style="padding: 0.7em 0.8em;">24 小时</td>
+                        <td style="padding: 0.7em 0.8em;">30 分钟</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 0.7em 0.8em; font-weight: 700;">方案评审</td>
+                        <td style="padding: 0.7em 0.8em;">复杂任务</td>
+                        <td style="padding: 0.7em 0.8em;">高级模型<br><span style="font-size: 0.85em; color: #7f8c8d;">Sonnet + thinking</span></td>
+                        <td style="padding: 0.7em 0.8em;">单次对话</td>
+                        <td style="padding: 0.7em 0.8em;">无<br><span style="font-size: 0.85em; color: #7f8c8d;">（飞书评论持久化）</span></td>
+                        <td style="padding: 0.7em 0.8em;">30 分钟</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p style="margin-top: 1em; color: #5a6268; font-size: 0.95em;">
+                每一列的配置，都是前 5 步的具体落地 —— <strong>同一套架构，按功能差异化调参</strong>。
+            </p>
+        </div>
+
+        <!-- Slide 16: Part 3 标题 -->
+        <div class="slide">
+            <h2>Part 3</h2>
+            <h1>5 条开发经验</h1>
+            <p class="subtitle">实战踩坑总结</p>
+        </div>
+
+        <!-- Slide 17: 经验1 · Prompt 工程很重要(三列对比 · 从 Part 2 第 2 步搬过来) -->
+        <div class="slide">
+            <h3>经验 1：Prompt 工程很重要 —— 不只是省 token，更决定功能可不可用</h3>
+            <p style="font-size: 0.85em; color: #5a6268; margin: -0.2em 0 0.6em;">
+                同一篇约 1.2 万字割接方案 · 同一个 Sonnet · <strong>三版 prompt 实测对比</strong> —— prompt 太厚，直接把功能拖到不可用。
+            </p>
+            <div style="display: flex; gap: 0.7em; align-items: stretch;">
+
+                <!-- 列1 中文厚 -->
+                <div style="flex: 1; background: #fdecea; border-radius: 8px; border-top: 4px solid #d63031; padding: 0.6em 0.8em;">
+                    <p style="margin: 0; font-weight: 700; color: #d63031;">中文厚 prompt</p>
+                    <p style="margin: 0.1em 0 0.5em; font-size: 0.8em; color: #7f8c8d;">4,626 字符</p>
+                    <pre style="font-size: 0.46em; line-height: 1.35; margin: 0 0 0.5em; white-space: pre-wrap; background: #ffffff; color: #1a1a1a; border: 1px solid #e8e8e8; border-radius: 6px; padding: 0.6em 0.8em;">请对飞书文档做**专业技术评审**…
+模式识别（先判断哪种模式）…
+# §工作流 A · 首次评审
+1. 调 read_feishu_doc 读全文，
+   has_more=true 必须循环续读…
+   粒度判断：行级评论传 anchor…
+# §工作流 B · 复审续审…
+# 评论体格式（硬规则）…
+# diff 格式 / 复制即用块…
+# 心智边界保护 / 范围限制…</pre>
+                    <p style="margin: 0; font-size: 0.78em; color: #d63031;"><strong>关键问题</strong></p>
+                    <p style="margin: 0.1em 0 0.5em; font-size: 0.78em; color: #2d3436;">❌ 评审失败 · 超 10min 超时中断 · 功能不可用</p>
+                    <table style="width: 100%; font-size: 0.74em; border-collapse: collapse;">
+                        <tbody><tr><td style="padding: 0.15em 0;">评审耗时</td><td style="text-align: right; color: #d63031; font-weight: 700;">❌ 未完成</td></tr>
+                        <tr><td style="padding: 0.15em 0;">轮次/调用</td><td style="text-align: right;">—</td></tr>
+                        <tr><td style="padding: 0.15em 0;">输入 token</td><td style="text-align: right;">—</td></tr>
+                        <tr><td style="padding: 0.15em 0;">输出 token</td><td style="text-align: right;">—</td></tr>
+                        <tr><td style="padding: 0.15em 0;">成本</td><td style="text-align: right;">—</td></tr>
+                    </tbody></table>
+                </div>
+
+                <!-- 列2 中文薄 -->
+                <div style="flex: 1; background: #f1f3f5; border-radius: 8px; border-top: 4px solid #868e96; padding: 0.6em 0.8em;">
+                    <p style="margin: 0; font-weight: 700; color: #495057;">中文薄 prompt</p>
+                    <p style="margin: 0.1em 0 0.5em; font-size: 0.8em; color: #7f8c8d;">1,456 字符</p>
+                    <pre style="font-size: 0.46em; line-height: 1.35; margin: 0 0 0.5em; white-space: pre-wrap; background: #ffffff; color: #1a1a1a; border: 1px solid #e8e8e8; border-radius: 6px; padding: 0.6em 0.8em;">请对飞书割接方案进行专业技术评审。
+根据用户输入自动执行：
+【模式 A：首次评审】（默认）
+1. 循环续读全文，读取现有评论。
+2. 跳过本人历史评论及同事已评段。
+3. 发现缺陷立刻 write_feishu_comment。
+【模式 B：复审模式】…
+【强制输出规范】🔴/🟡 · 🚫静音过滤
+【边界限制】不做字符级 diff · ≤30 条<br>
+</pre>
+                    <p style="margin: 0; font-size: 0.78em; color: #495057;"><strong style="font-size: 0.78em; font-family: -apple-system, BlinkMacSystemFont, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, sans-serif;">关键问题</strong></p>
+                    <p style="margin: 0.1em 0 0.5em; font-size: 0.78em; color: #2d3436;">仍有过程小作文「评论1写入成功…」</p>
+                    <table style="width: 100%; font-size: 0.74em; border-collapse: collapse;">
+                        <tbody><tr><td style="padding: 0.15em 0;">评审耗时</td><td style="text-align: right;">4.6 分钟</td></tr>
+                        <tr><td style="padding: 0.15em 0;">轮次/调用</td><td style="text-align: right;">22 轮 / 21 次</td></tr>
+                        <tr><td style="padding: 0.15em 0;">输入 token</td><td style="text-align: right;">579,549</td></tr>
+                        <tr><td style="padding: 0.15em 0;">输出 token</td><td style="text-align: right;">11,279</td></tr>
+                        <tr><td style="padding: 0.15em 0;">成本</td><td style="text-align: right;">¥1.21</td></tr>
+                    </tbody></table>
+                </div>
+
+                <!-- 列3 英文薄 -->
+                <div style="flex: 1; background: #e8f5e9; border-radius: 8px; border-top: 4px solid #00a86b; padding: 0.6em 0.8em;">
+                    <p style="margin: 0; font-weight: 700; color: #00875a;">英文薄 prompt　<span style="font-size: 0.7em; background: #00a86b; color: #fff; border-radius: 4px; padding: 0 6px;">最优</span></p>
+                    <p style="margin: 0.1em 0 0.5em; font-size: 0.8em; color: #7f8c8d;">3,168 字符</p>
+                    <pre style="font-size: 0.46em; line-height: 1.35; margin: 0 0 0.5em; white-space: pre-wrap; background: #ffffff; color: #1a1a1a; border: 1px solid #e8e8e8; border-radius: 6px; padding: 0.6em 0.8em;">Conduct a professional technical
+review of the Feishu cutover plan.
+[MODE A: First Review] …
+[MODE B: Re-Review] …
+[STRICT OUTPUT FORMAT] 🔴/🟡 · 🚫DROP
+[EXECUTION RULES (CRITICAL)]
+  🤫 SILENT EXECUTION
+  📏 LENGTH LIMIT ≤ 800
+  ⚓ ANCHOR SAFETY
+  🌐 OUTPUT LANGUAGE LOCK</pre>
+                    <p style="margin: 0; font-size: 0.78em; color: #00875a;"><strong>关键问题</strong></p>
+                    <p style="margin: 0.1em 0 0.5em; font-size: 0.78em; color: #2d3436;">几乎无小作文 · 干净执行 ✅</p>
+                    <table style="width: 100%; font-size: 0.74em; border-collapse: collapse;">
+                        <tbody><tr><td style="padding: 0.15em 0;">评审耗时</td><td style="text-align: right; color: #00875a; font-weight: 700;">2.2 分钟</td></tr>
+                        <tr><td style="padding: 0.15em 0;">轮次/调用</td><td style="text-align: right; color: #00875a; font-weight: 700;">10 轮 / 9 次</td></tr>
+                        <tr><td style="padding: 0.15em 0;">输入 token</td><td style="text-align: right; color: #00875a; font-weight: 700;">201,942</td></tr>
+                        <tr><td style="padding: 0.15em 0;">输出 token</td><td style="text-align: right; color: #00875a; font-weight: 700;">4,976</td></tr>
+                        <tr><td style="padding: 0.15em 0;">成本</td><td style="text-align: right; color: #00875a; font-weight: 700;">¥0.53</td></tr>
+                    </tbody></table>
+                </div>
+            </div>
+            <p style="font-size: 0.72em; color: #adb5bd; text-align: right; margin: 0.2em 0 0;">token 为总输入（含 cache）· 成本为 Modelverse 真实价</p>
+
+            <div class="solution" style="margin-top: 0.6em;">
+                <ul style="line-height: 1.65; font-size: 0.92em;">
+                    <li><strong>prompt 长度直接驱动输出风格</strong> —— 给「评审专家」详描，它就代入角色写论文（单条评论 1500+ 字）；给硬规则，它就干净执行。</li>
+                    <li><strong>英文比中文省 token、服从度高</strong> —— 英文版字符更多，token 反而更少；模型对英文指令，例如<code>MUST / NEVER</code>&nbsp;的遵守比中文指令「必须 / 绝对不要」更好。</li>
+                </ul>
+            </div>
+            <p style="margin-top: 0.5em; color: #5a6268;">砍掉冗余描述，不是让它「不知道」—— 是让它「别代入太深」。不止 harness 要薄，prompt 也要薄。</p>
+        </div>
+
+        <!-- Slide 18: 经验2 -->
+        <div class="slide">
+            <h3>经验 2：上下文窗口大，不代表可以乱塞</h3>
+            <div class="problem">
+                <p><strong>200K / 1M context 窗口 ≠ 都要用满 —— 看任务类型选窗口</strong></p>
+                <p style="margin: 0.5em 0 0; font-size: 0.9em; line-height: 1.6;">📚 <a href="https://arxiv.org/abs/2307.03172" target="_blank" style="color: #0066cc; text-decoration: none; border-bottom: 1px dashed #0066cc; font-weight: 700;">Lost in the Middle</a>（Liu et al. 2023）—— Transformer 注意力对首尾敏感、对中间段欠拟合，context 越长答案越易被「丢中间」。实测呈 U 形曲线：信息放开头/结尾答对率高，放中间最差 —— 不是模型不努力，是结构性缺陷。</p>
+            </div>
+            <div class="solution">
+                <div style="display: flex; gap: 1em; align-items: stretch;">
+                    <div style="flex: 1; background: #e8f5e9; border-radius: 8px; border-top: 4px solid #00a86b; padding: 0.8em 1.1em;">
+                        <p style="margin: 0 0 0.4em; font-weight: 700; color: #00875a;">✅ 大窗口的真用武之地</p>
+                        <ul style="margin: 0; line-height: 1.7; font-size: 0.95em;">
+                            <li>长论文 / 多份报告综合分析</li>
+                            <li>项目代码重构（一次塞 N 个文件）</li>
+                            <li>「一次性吃大量上下文」的任务 —— 1M 窗口正是为它们设计的</li>
+                        </ul>
+                    </div>
+                    <div style="flex: 1; background: #fdecea; border-radius: 8px; border-top: 4px solid #d63031; padding: 0.8em 1.1em;">
+                        <p style="margin: 0 0 0.4em; font-weight: 700; color: #d63031;">❌ 我们 Agent 99% 用不到</p>
+                        <ul style="margin: 0; line-height: 1.7; font-size: 0.95em;">
+                            <li>查询任务（谁值班 / IT 信息）</li>
+                            <li>单次问答（闲聊 / help）</li>
+                            <li>故障处理（多轮但每轮信息有限）</li>
+                            <li>追求 <strong>响应快 + 答案准</strong> → 要求 context 干净不污染</li>
+                        </ul>
+                    </div>
+                </div>
+                <p style="margin: 0.9em 0 0; font-size: 0.95em; color: #5a6268;">
+                    方案评审稍大，但也远到不了 1M。<strong>选工具看任务，不是窗口越大越好。</strong>
+                </p>
+            </div>
+        </div>
+
+        <!-- Slide 19: 经验3 -->
+        <div class="slide">
+            <h3>经验 3：按任务编排模型 · 加意图层做语言路由</h3>
+            <div class="problem" style="padding: 0.9em 1.4em;">
+                <p style="font-size: 1.02em; margin: 0 0 0.3em;">❌ 不是「全部上贵的」—— <code>Sonnet / Opus / DeepSeek-Pro</code>　简单查询任务浪费钱</p>
+                <p style="font-size: 1.02em; margin: 0;">❌ 不是「全部上便宜的」—— <code>Haiku / GLM5 Turbo / Deepseek-v4-flash</code>　复杂处理任务答不准</p>
+            </div>
+            <div class="solution" style="margin-top: 0.8em;">
+                <p style="font-size: 1.15em; margin: 0 0 0.7em;"><strong>✅ 意图层做语言路由 + 按任务编排模型</strong></p>
+                <div style="display: flex; gap: 1em; align-items: stretch;">
+
+                    <div style="flex: 1; background: #e3f2fd; border-radius: 8px; border-top: 4px solid #1976d2; padding: 0.7em 1em;">
+                        <p style="margin: 0 0 0.4em; font-weight: 700; color: #1565c0;">① 意图层：识别用户语言 · 路由功能</p>
+                        <ul style="margin: 0; line-height: 1.7; font-size: 0.92em;">
+                            <li>「现在谁值班」 → <strong>值班视图</strong>（Deepseek-v4-flash · 便宜）</li>
+                            <li>「BGP 邻居不通」 → <strong>排障视图</strong>（Deepseek-v4-flash · 默认便宜 · 可手工 <code>sonnet</code> 升）</li>
+                            <li>「审一下这篇方案」 → <strong>方案评审</strong>（Sonnet + thinking · 深度推理）</li>
+                        </ul>
+                    </div>
+
+                    <div style="flex: 1; background: #e8f5e9; border-radius: 8px; border-top: 4px solid #00a86b; padding: 0.7em 1em;">
+                        <p style="margin: 0 0 0.4em; font-weight: 700; color: #00875a;">② 进入视图就粘住（sticky）</p>
+                        <p style="margin: 0; line-height: 1.7; font-size: 0.92em;">用户进入视图后默认不切：</p>
+                        <ul style="margin: 0.3em 0 0; line-height: 1.7; font-size: 0.92em;">
+                            <li>多轮对话保持上下文（不用每轮重新判断）</li>
+                            <li>省每轮意图判断成本</li>
+                            <li>退出条件：<strong>30 分钟无操作超时</strong> 或 用户手工切换（<code>/exit</code> / 新视图前缀）</li>
+                        </ul>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+        <!-- Slide 20: 经验4 -->
+        <div class="slide">
+            <h3>经验 4：警惕 Cache 污染</h3>
+            <div class="problem">
+                <p><strong>网关层 + 功能层共用模型 → cache 冲突</strong></p>
+            </div>
+            <div class="solution">
+                <p>Modelverse prompt cache 机制</p>
+                <ul>
+                    <li>网关层（Deepseek-v4-flash）+ 功能层（Deepseek-v4-flash）</li>
+                    <li>共用 1 个 key → 功能层复用网关 cached prompt</li>
+                    <li>回答质量下降</li>
+                </ul>
+                <p style="margin-top: 1em;"><strong>解法</strong>：不同层用不同 key / 不同模型</p>
+            </div>
+        </div>
+
+        <!-- Slide 21: 经验5 -->
+        <div class="slide">
+            <h3>经验 5：不是所有功能都要上 LLM</h3>
+            <div class="problem">
+                <p><strong>LLM 不是万能锤 · 以下 3 类功能完全可以在 LLM 前拦截 · 0 token · 本地执行</strong></p>
+            </div>
+            <div class="solution">
+                <div style="display: flex; gap: 0.8em; align-items: stretch;">
+
+                    <div style="flex: 1; background: #fff8e1; border-radius: 8px; border-top: 4px solid #ffc107; padding: 0.7em 1em;">
+                        <p style="margin: 0 0 0.3em; font-weight: 700; color: #b8860b;">① 系统级控制指令</p>
+                        <p style="margin: 0 0 0.4em; font-size: 0.85em; color: #5a6268;">用户需要「现在就停 / 清 / 退」—— 让 LLM 决策反而慢、反而错</p>
+                        <ul style="margin: 0; line-height: 1.7; font-size: 0.9em;">
+                            <li><code>/stop · /cancel</code> 立即停 LLM 任务</li>
+                            <li><code>/exit · 退出</code> 退出视图回默认</li>
+                            <li><code>/clear · 清空</code> 清会话上下文</li>
+                            <li><code>/sess · /sessions</code> 列会话历史</li>
+                            <li><code>/undo</code> 撤销上一步</li>
+                        </ul>
+                    </div>
+
+                    <div style="flex: 1; background: #e3f2fd; border-radius: 8px; border-top: 4px solid #1976d2; padding: 0.7em 1em;">
+                        <p style="margin: 0 0 0.3em; font-weight: 700; color: #1565c0;">② 固定帮助内容</p>
+                        <p style="margin: 0 0 0.4em; font-size: 0.85em; color: #5a6268;">答案必须稳定一致 —— 不能今天回 ABC、明天回 CDE</p>
+                        <ul style="margin: 0; line-height: 1.7; font-size: 0.9em;">
+                            <li><code>/help · /h · ?</code> 固定 help 文本</li>
+                            <li>视图清单 / 工具清单</li>
+                            <li>使用说明 / 联系方式</li>
+                        </ul>
+                        <p style="margin: 0.4em 0 0; font-size: 0.85em; color: #00875a;">→ 写死代码里 · 不用 LLM 编</p>
+                    </div>
+
+                    <div style="flex: 1; background: #e8f5e9; border-radius: 8px; border-top: 4px solid #00a86b; padding: 0.7em 1em;">
+                        <p style="margin: 0 0 0.3em; font-weight: 700; color: #00875a;">③ 本机脚本指令</p>
+                        <p style="margin: 0 0 0.4em; font-size: 0.85em; color: #5a6268;">时延敏感 —— 等 LLM 5-10 秒就过窗口</p>
+                        <ul style="margin: 0; line-height: 1.7; font-size: 0.9em;">
+                            <li><strong>VPN 登录</strong> · 公司 60 秒动态 token<br><span style="font-size: 0.85em; color: #5a6268;">让 LLM 思考 5 秒,token 就过期了</span></li>
+                        </ul>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+        <!-- Slide 23 (新): 回头看 · AI Agent 时代的 4 大 Engineering -->
+        <div class="slide">
+            <h2>总结 · 当前 AI Agent 开发的 4 大 Engineering</h2>
+            <p style="color: #7f8c8d; font-size: 0.92em; margin: -0.3em 0 0.9em 0;">4 个黑盒 · 3 个我们直接控 · 1 个我们间接控</p>
+
+            <!-- 2×2 卡片布局 -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.9em; margin-bottom: 0.9em;">
+
+                <!-- LLM · 部分可控 -->
+                <div style="background: #f8f9fa; border-radius: 8px; padding: 0.8em 1.1em; border-left: 4px solid #9b59b6;">
+                    <div style="display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 0.3em;">
+                        <p style="font-weight: 700; font-size: 1.05em; margin: 0; color: #9b59b6;">🤖 LLM Engineering</p>
+                        <span style="font-size: 0.78em; color: #9b59b6; border: 1px solid #9b59b6; border-radius: 4px; padding: 1px 8px;">⚠️ 部分可控</span>
+                    </div>
+                    <p style="font-size: 0.83em; color: #2c3e50; margin: 0 0 0.3em 0;">🔒 <strong>真不可控</strong>:闭源大模型的预训练权重 + 训练数据</p>
+                    <p style="font-size: 0.83em; color: #2c3e50; margin: 0 0 0.2em 0;">🔓 <strong>5 种间接控制</strong>:</p>
+                    <p style="font-size: 0.78em; color: #7f8c8d; margin: 0; line-height: 1.55;">① 模型 routing(按 ROI 选 LLM)<strong style="color: #9b59b6;"> · 经验 3 上半</strong><br>② RAG(注入领域知识库)· ③ web_search(补实时事实)<br>④ 本地微调(LoRA / SFT)· ⑤ 选型(大/小 · thinking/非 thinking)</p>
+                </div>
+
+                <!-- Harness · 可控 -->
+                <div style="background: #f8f9fa; border-radius: 8px; padding: 0.8em 1.1em; border-left: 4px solid #0070F3;">
+                    <div style="display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 0.3em;">
+                        <p style="font-weight: 700; font-size: 1.05em; margin: 0; color: #0070F3;">🔧 Harness Engineering</p>
+                        <span style="font-size: 0.78em; color: #0070F3; border: 1px solid #0070F3; border-radius: 4px; padding: 1px 8px;">✅ 直接控</span>
+                    </div>
+                    <p style="font-size: 0.83em; color: #2c3e50; margin: 0 0 0.3em 0;">工具体系 / 视图分流 / 消息流转 / 意图层路由</p>
+                    <p style="font-size: 0.78em; color: #7f8c8d; margin: 0; line-height: 1.55;">PPT 主轴:第 10-16 页架构 + 第 20/21 页 OpenClaw vs 自研<br>+ <strong>经验 3 下半 · 意图层路由</strong> + <strong>经验 5 · 拦截器</strong></p>
+                </div>
+
+                <!-- Prompt · 可控 -->
+                <div style="background: #f8f9fa; border-radius: 8px; padding: 0.8em 1.1em; border-left: 4px solid #ff9800;">
+                    <div style="display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 0.3em;">
+                        <p style="font-weight: 700; font-size: 1.05em; margin: 0; color: #ff9800;">📝 Prompt Engineering</p>
+                        <span style="font-size: 0.78em; color: #ff9800; border: 1px solid #ff9800; border-radius: 4px; padding: 1px 8px;">✅ 直接控</span>
+                    </div>
+                    <p style="font-size: 0.83em; color: #2c3e50; margin: 0 0 0.3em 0;">system / user prompt 怎么写 · 中文厚 vs 中文薄 vs 英文薄</p>
+                    <p style="font-size: 0.78em; color: #7f8c8d; margin: 0; line-height: 1.55;"><strong>经验 1 · 第 28 页</strong>:三列对比 5× 加速实证<br>MUST/NEVER 比"必须/绝对不要"服从度更高</p>
+                </div>
+
+                <!-- Context · 可控 -->
+                <div style="background: #f8f9fa; border-radius: 8px; padding: 0.8em 1.1em; border-left: 4px solid #00a86b;">
+                    <div style="display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 0.3em;">
+                        <p style="font-weight: 700; font-size: 1.05em; margin: 0; color: #00a86b;">📦 Context Engineering</p>
+                        <span style="font-size: 0.78em; color: #00a86b; border: 1px solid #00a86b; border-radius: 4px; padding: 1px 8px;">✅ 直接控</span>
+                    </div>
+                    <p style="font-size: 0.83em; color: #2c3e50; margin: 0 0 0.3em 0;">上下文怎么管理 / 注入 / 隔离 / 不带历史 / cache</p>
+                    <p style="font-size: 0.78em; color: #7f8c8d; margin: 0; line-height: 1.55;"><strong>经验 2 · 第 29 页</strong>(Lost in the Middle)<br>+ 第 22 页 Context 隔离 + 第 23 页 Context 不带历史 + <strong>经验 4 · cache 污染</strong></p>
+                </div>
+
+            </div>
+
+            <!-- 底部金句(三层收束:证据 → 价值公式 → 记忆锚点) -->
+            <div style="background: #e3f2fd; border-radius: 8px; padding: 0.85em 1.4em; border-left: 4px solid #0070F3;">
+                <p style="font-size: 0.88em; color: #2c3e50; font-weight: 600; text-align: center; margin: 0 0 0.5em 0;">🤖 模型 routing · 📝 prompt 工程 · 🔧 视图分流 · 🔧 意图层路由 · 📦 cache 隔离</p>
+                <p style="font-size: 1.05em; color: #0070F3; font-weight: 700; text-align: center; margin: 0;">自建 Agent = 按需启用 + 知根知底 + 成本控制 + 准确性控制</p>
+                <p style="font-size: 0.95em; color: #5a6268; font-weight: 600; text-align: center; margin: 0.3em 0 0 0; letter-spacing: 0.06em;">—— 用得起 · 也省得下</p>
+            </div>
+        </div>
+
+        <!-- Slide 24 (新): 未来哪些 Engineering 可能会消失 -->
+        <div class="slide">
+            <h2>未来哪些 Engineering 可能会消失?</h2>
+            <p style="color: #7f8c8d; font-size: 0.92em; margin: -0.3em 0 0.9em 0;">我们做这么多 engineering · 如果未来模型变强了,哪些可能会被淘汰 · 哪些可能会永远存在?</p>
+
+            <!-- 左右两栏:消失 vs 永存 -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1em; margin-bottom: 0.8em;">
+
+                <!-- 会消失 -->
+                <div style="background: #f8f9fa; border-radius: 8px; padding: 0.9em 1.2em; border-left: 4px solid #95a5a6;">
+                    <p style="font-weight: 700; margin: 0 0 0.5em 0; font-size: 0.98em; color: #5a6268;">✅ 会消失 · "补 LLM 缺陷"的工程</p>
+                    <ul style="font-size: 0.85em; margin: 0; padding-left: 1.2em; color: #2c3e50; line-height: 1.65;">
+                        <li><strong>📝 Prompt 工程</strong>(中文厚薄 / MUST/NEVER)→ 完美模型不需要你教它"怎么读"</li>
+                        <li><strong>📦 Context · Lost in the Middle / cache 隔离</strong> → 无限窗口 + 无污染</li>
+                        <li><strong>🤖 RAG / web_search / 微调</strong>(补它不知道的)→ 模型实时知道一切</li>
+                    </ul>
+                </div>
+
+                <!-- 永远存在 -->
+                <div style="background: #f8f9fa; border-radius: 8px; padding: 0.9em 1.2em; border-left: 4px solid #c0392b;">
+                    <p style="font-weight: 700; margin: 0 0 0.5em 0; font-size: 0.98em; color: #c0392b;">❌ 永远存在 · "LLM 跟世界接口"的工程</p>
+                    <ul style="font-size: 0.85em; margin: 0; padding-left: 1.2em; color: #2c3e50; line-height: 1.65;">
+                        <li><strong>🔧 Harness · 工具体系</strong> → LLM 永远是内容输入输出,<strong>只声明意图</strong> · 真正执行的是 Harness(协调)+ Tool 实现(动手)</li>
+                        <li><strong>🔧 模型 + 意图路由</strong> → 经济性永远是问题(大贵慢 vs 小快便宜)</li>
+                        <li><strong>🏢 企业私有数据接入</strong> → 数据永远在企业 DB · LLM 永远要去 query</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- 中部:编程史类比 -->
+            <div style="background: #fff8e1; border-radius: 8px; padding: 0.8em 1.4em; margin-bottom: 0.8em; border-left: 4px solid #ffc107;">
+                <p style="font-weight: 700; margin: 0 0 0.4em 0; font-size: 0.95em;">📜 编程史规律 · 每层抽象消灭一层 engineering · 同时创造新一层</p>
+                <table style="width: 100%; font-size: 0.82em; border-collapse: collapse;">
+                    <tbody><tr style="color: #856404;">
+                        <td style="padding: 0.2em 0; width: 23%;"><strong>1970s C</strong></td>
+                        <td style="padding-left: 0.8em;">内存管理减少(编译器)→ 多了指针管理工程</td>
+                    </tr>
+                    <tr style="color: #856404;">
+                        <td style="padding: 0.2em 0;"><strong>1990s Java / Python</strong></td>
+                        <td style="padding-left: 0.8em;">指针管理减少(GC)→ 多了对象设计 / 框架工程</td>
+                    </tr>
+                    <tr style="color: #856404;">
+                        <td style="padding: 0.2em 0;"><strong>2010s 微服务</strong></td>
+                        <td style="padding-left: 0.8em;">单体设计减少 → 多了分布式 / 一致性 / RPC 工程</td>
+                    </tr>
+                    <tr style="color: #856404;">
+                        <td style="padding: 0.2em 0;"><strong>2030s+ LLM 完美</strong></td>
+                        <td style="padding-left: 0.8em;">Prompt / Context 工程消失 → 多了 Agent 编排 / AI 安全 / Trust 验证工程</td>
+                    </tr>
+                </tbody></table>
+            </div>
+
+            <!-- 底部金句 -->
+            <div style="background: #e3f2fd; border-radius: 8px; padding: 0.85em 1.4em; border-left: 4px solid #0070F3;">
+                <p style="font-size: 1.0em; color: #0070F3; font-weight: 700; text-align: center; margin: 0;">"补 LLM 缺陷"的工程会消失 · "LLM 跟世界接口"的工程永远存在<br><span style="font-size: 0.88em; color: #2c3e50; font-weight: 600;">LLM 越完美 → Harness 维度反而越关键(模型越强 · 我们越敢把"动作执行"交给它)</span></p>
+            </div>
+        </div>
+
+        <!-- Slide 25: Q&A -->
+        <div class="slide">
+            <div style="display: flex; align-items: center; justify-content: center; height: 100%; width: 100%;">
+                <h1 style="font-size: 9em; margin: 0; letter-spacing: 0.1em;">Q &amp; A</h1>
+            </div>
+        </div>
+
+        <!-- Slide 34: 附录 1 · Tool / Skill / Calling 三个核心名词 -->
+        <div class="slide">
+            <div style="position: absolute; top: 30px; right: 30px; padding: 6px 14px; background: rgba(149,165,166,0.85); color: white; font-size: 0.85em; font-weight: 600; border-radius: 20px; letter-spacing: 0.04em; z-index: 1500;">📎 附录 1</div>
+            <h2>Tool / Skill / Calling · 三个核心名词</h2>
+            <p style="color: #7f8c8d; font-size: 0.9em; margin: -0.3em 0 1em 0;">三层概念别混淆 · 一页讲清</p>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1em; font-size: 0.9em;">
+                <div style="background: #f8f9fa; border-radius: 8px; padding: 1em 1.2em; border-left: 4px solid #0070F3;">
+                    <p style="font-weight: 700; font-size: 1.1em; margin: 0 0 0.4em 0; color: #0070F3;">🔧 Tool</p>
+                    <p style="margin: 0 0 0.5em 0;"><strong>一个动作能力</strong></p>
+                    <p style="font-size: 0.85em; color: #5a6268; margin: 0 0 0.5em 0;">输入参数 → 拿数据 / 改状态 → 结果返回模型</p>
+                    <p style="font-size: 0.85em; margin: 0;"><span style="color: #7f8c8d;">类比:</span><strong>一把工具</strong>(螺丝刀 / 扳手)</p>
+                    <hr style="border: none; border-top: 1px dashed #dee2e6; margin: 0.5em 0;">
+                    <p style="font-size: 0.78em; color: #7f8c8d; margin: 0;">例:<code>get_duty_today</code> / <code>ping</code> / <code>Bash</code></p>
+                </div>
+
+                <div style="background: #f8f9fa; border-radius: 8px; padding: 1em 1.2em; border-left: 4px solid #ff9800;">
+                    <p style="font-weight: 700; font-size: 1.1em; margin: 0 0 0.4em 0; color: #ff9800;">📖 Skill</p>
+                    <p style="margin: 0 0 0.5em 0;"><strong>一份指导手册</strong></p>
+                    <p style="font-size: 0.85em; color: #5a6268; margin: 0 0 0.5em 0;">人写的 markdown · 教模型"做某类事的方法 + 坑"</p>
+                    <p style="font-size: 0.85em; margin: 0;"><span style="color: #7f8c8d;">类比:</span><strong>一本维修手册</strong>(电路 / 水路)</p>
+                    <hr style="border: none; border-top: 1px dashed #dee2e6; margin: 0.5em 0;">
+                    <p style="font-size: 0.78em; color: #7f8c8d; margin: 0;">例:<code>obsidian</code> / <code>browser-automation</code> / <code>clawhub</code></p>
+                </div>
+
+                <div style="background: #f8f9fa; border-radius: 8px; padding: 1em 1.2em; border-left: 4px solid #00a86b;">
+                    <p style="font-weight: 700; font-size: 1.1em; margin: 0 0 0.4em 0; color: #00a86b;">📞 Calling</p>
+                    <p style="margin: 0 0 0.5em 0;"><strong>调用动作本身</strong></p>
+                    <p style="font-size: 0.85em; color: #5a6268; margin: 0 0 0.5em 0;">模型生成"调用意图 JSON" · harness 实际执行</p>
+                    <p style="font-size: 0.85em; margin: 0;"><span style="color: #7f8c8d;">类比:</span><strong>"拿起工具"</strong>这个动作</p>
+                    <hr style="border: none; border-top: 1px dashed #dee2e6; margin: 0.5em 0;">
+                    <p style="font-size: 0.78em; color: #7f8c8d; margin: 0;">机制名:<code>function calling</code> / <code>tool use</code> 同义</p>
+                </div>
+            </div>
+
+            <div style="margin-top: 1em; background: #fff8e1; border-radius: 8px; padding: 0.8em 1.4em; border-left: 4px solid #ffc107;">
+                <p style="margin: 0 0 0.4em 0; font-size: 0.95em; font-weight: 700;">⚠️ 别混淆两层归属(讲台经常被追问)</p>
+                <table style="width: 100%; font-size: 0.83em; border-collapse: collapse;">
+                    <tbody><tr>
+                        <td style="padding: 0.2em 0; width: 32%;"><strong>机制设计</strong></td>
+                        <td>Anthropic Claude Code(Skill 两阶段是 harness 层扩展,Claude API 协议本身没有)</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 0.2em 0;"><strong>具体 SKILL.md 作者</strong></td>
+                        <td>Anthropic 官方 / 第三方厂商 / 各 harness 自带 · <strong>三者是不同主体</strong></td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 0.2em 0;"><strong>harness 怎么打包</strong></td>
+                        <td>每家产品决策不同 · OpenClaw 自带 22 个 + 扫用户 <code>~/.claude/skills/</code></td>
+                    </tr>
+                </tbody></table>
+            </div>
+        </div>
+
+        <!-- Slide 35: 附录 2 · Tool 底层揭秘 -->
+        <div class="slide">
+            <div style="position: absolute; top: 30px; right: 30px; padding: 6px 14px; background: rgba(149,165,166,0.85); color: white; font-size: 0.85em; font-weight: 600; border-radius: 20px; letter-spacing: 0.04em; z-index: 1500;">📎 附录 2</div>
+            <h2>Tool 底层揭秘 · 一次性梭哈</h2>
+
+            <!-- ① ② 横排两栏 -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.8em; margin-bottom: 0.7em;">
+                <!-- ① Tool 的 3 种实现来源(主分类) -->
+                <div style="background: #f8f9fa; border-radius: 8px; padding: 0.7em 1em; border-left: 4px solid #00a86b;">
+                    <p style="font-weight: 700; margin: 0 0 0.4em 0; font-size: 0.92em;">① Tool 的 3 种实现来源(按"住哪"分)</p>
+                    <table style="width: 100%; font-size: 0.78em; border-collapse: collapse;">
+                        <tbody><tr style="border-bottom: 1px solid #dee2e6;">
+                            <td style="padding: 0.25em 0; font-weight: 600; white-space: nowrap;">内置</td>
+                            <td style="padding-left: 0.5em;">harness 内核(Bash/Read/Write)</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid #dee2e6;">
+                            <td style="padding: 0.25em 0; font-weight: 600;">MCP</td>
+                            <td style="padding-left: 0.5em;">独立 server 跨进程(nrc/clawhub)</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 0.25em 0; font-weight: 600;">内联</td>
+                            <td style="padding-left: 0.5em;">同进程 Python 函数注册</td>
+                        </tr>
+                    </tbody></table>
+                    <p style="font-size: 0.72em; color: #7f8c8d; margin: 0.3em 0 0 0;">模型看不见来源 · 三种打包成同一格式</p>
+                </div>
+
+                <!-- ② Tool use 的常见词 -->
+                <div style="background: #f8f9fa; border-radius: 8px; padding: 0.7em 1em; border-left: 4px solid #0070F3;">
+                    <p style="font-weight: 700; margin: 0 0 0.4em 0; font-size: 0.92em;">② Tool use 的常见词(三个同义)</p>
+                    <table style="width: 100%; font-size: 0.78em; border-collapse: collapse;">
+                        <tbody><tr><td style="padding: 0.25em 0;"><code>function calling</code></td><td style="color: #7f8c8d;">OpenAI 2023 首推</td></tr>
+                        <tr><td style="padding: 0.25em 0;"><code>tool use</code></td><td style="color: #7f8c8d;">Anthropic 官方</td></tr>
+                        <tr><td style="padding: 0.25em 0;"><code>tool calling</code></td><td style="color: #7f8c8d;">通俗叫法</td></tr>
+                    </tbody></table>
+                    <p style="font-size: 0.72em; color: #7f8c8d; margin: 0.3em 0 0 0;">2024 OpenAI 字段改 <code>tools</code> 跟 Anthropic 对齐 · 机制一致</p>
+                </div>
+            </div>
+
+            <!-- ③ Schema + ④ 调用时序 横排两栏 -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.8em; margin-bottom: 0.7em;">
+                <!-- ③ Tool Schema 介绍(半宽) -->
+                <div style="background: #e0f7fa; border-radius: 8px; padding: 0.7em 1em; border-left: 4px solid #00bcd4;">
+                    <p style="font-weight: 700; margin: 0 0 0.35em 0; font-size: 0.92em;">③ Tool Schema 介绍(LLM 看到的就这点)</p>
+                    <pre style="margin: 0 0 0.4em 0; font-size: 0.68em; line-height: 1.45; background: #2c3e50; color: #ecf0f1; padding: 0.55em 0.75em; border-radius: 6px;">{
+  "name": "get_weather",
+  "description": "查询城市天气",
+  "input_schema": {
+    "type": "object",
+    "properties": { "city": {...} },
+    "required": ["city"]
+  }
+}</pre>
+                    <table style="width: 100%; font-size: 0.74em; border-collapse: collapse;">
+                        <tbody><tr style="border-bottom: 1px solid #b2ebf2;">
+                            <td style="padding: 0.22em 0.3em; font-weight: 600; white-space: nowrap; color: #00838f;"><code>name</code></td>
+                            <td style="padding: 0.22em 0.4em; color: #2c3e50;">工具名 · 模型用它调</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid #b2ebf2;">
+                            <td style="padding: 0.22em 0.3em; font-weight: 600; white-space: nowrap; color: #00838f;"><code>description</code></td>
+                            <td style="padding: 0.22em 0.4em; color: #2c3e50;"><strong>关键</strong> · 模型靠它判"何时用"</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid #b2ebf2;">
+                            <td style="padding: 0.22em 0.3em; font-weight: 600; white-space: nowrap; color: #00838f;"><code>input_schema</code></td>
+                            <td style="padding: 0.22em 0.4em; color: #2c3e50;">入参 JSON Schema(类型/枚举)</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 0.22em 0.3em; font-weight: 600; white-space: nowrap; color: #00838f;"><code>required</code></td>
+                            <td style="padding: 0.22em 0.4em; color: #2c3e50;">必填字段 · 其余可选</td>
+                        </tr>
+                    </tbody></table>
+                    <p style="margin: 0.35em 0 0 0; font-size: 0.7em; color: #00695c;">模型只看 schema 不看代码 · <code>description</code> 写不好 = 调不准</p>
+                </div>
+
+                <!-- ④ Tool 调用时序(半宽) -->
+                <div style="background: #fff8e1; border-radius: 8px; padding: 0.7em 1em; border-left: 4px solid #ffc107;">
+                    <p style="font-weight: 700; margin: 0 0 0.35em 0; font-size: 0.92em;">④ Tool 调用时序 · 多轮 LLM 循环</p>
+                    <pre style="margin: 0; font-size: 0.72em; line-height: 1.55; background: transparent; color: #2c3e50; white-space: pre-wrap;">轮 1: 模型 → 输出 tool_use {name, input}
+       ↑ 只"声明意图",不执行
+       harness 看到 → 实际执行
+       (跑代码 / 调 MCP)→ 得到结果
+
+轮 2: harness 把 tool_result 塞回
+       messages → 模型出最终文本
+
+N 个 tool → N+1 轮 LLM
+每轮重发完整 schema + 历史
+(cache 命中省一点)</pre>
+                    <p style="margin: 0.3em 0 0 0; font-size: 0.7em; color: #856404;"><strong>关键</strong>:Tool schema 一次性全铺给模型 · 为啥不像 Skill 那样 lazy?tool 体积小(~1K/个),lazy 多 1 轮 LLM 不值</p>
+                </div>
+            </div>
+
+            <!-- ⑤ Tool 的 7 种常见类型(全宽) -->
+            <div style="background: #f8f9fa; border-radius: 8px; padding: 0.7em 1.1em; border-left: 4px solid #9b59b6;">
+                <p style="font-weight: 700; margin: 0 0 0.4em 0; font-size: 0.92em;">⑤ Tool 的 7 种常见类型(按"功能形态"分 · 4-7 都能归入 1-3 中的某一类)</p>
+                <table style="width: 100%; font-size: 0.74em; border-collapse: collapse;">
+                    <thead>
+                        <tr style="border-bottom: 1.5px solid #9b59b6; color: #9b59b6;">
+                            <th style="text-align: left; padding: 0.2em 0.3em; width: 4%;">#</th>
+                            <th style="text-align: left; padding: 0.2em 0.3em; width: 24%;">类型</th>
+                            <th style="text-align: left; padding: 0.2em 0.3em; width: 32%;">实现位置</th>
+                            <th style="text-align: left; padding: 0.2em 0.3em;">例子</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr style="border-bottom: 1px solid #dee2e6;">
+                            <td style="padding: 0.22em 0.3em; font-weight: 600;">1</td>
+                            <td style="padding: 0.22em 0.3em;"><strong>内置 tool</strong></td>
+                            <td style="padding: 0.22em 0.3em; color: #5a6268;">harness 进程内 · 代码硬编码</td>
+                            <td style="padding: 0.22em 0.3em; color: #5a6268;">Bash / Read / Edit / Grep / Glob(Claude Code 内核)</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid #dee2e6;">
+                            <td style="padding: 0.22em 0.3em; font-weight: 600;">2</td>
+                            <td style="padding: 0.22em 0.3em;"><strong>MCP tool</strong></td>
+                            <td style="padding: 0.22em 0.3em; color: #5a6268;">本地 stdio 或远程 HTTP/SSE</td>
+                            <td style="padding: 0.22em 0.3em; color: #5a6268;">puppeteer-mcp · fetch-mcp · filesystem-mcp · sqlite-mcp</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid #dee2e6;">
+                            <td style="padding: 0.22em 0.3em; font-weight: 600;">3</td>
+                            <td style="padding: 0.22em 0.3em;"><strong>内联 tool</strong></td>
+                            <td style="padding: 0.22em 0.3em; color: #5a6268;">应用进程内 · Python/JS 函数注册</td>
+                            <td style="padding: 0.22em 0.3em; color: #5a6268;">def get_weather(): ... + client.tools.append</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid #dee2e6;">
+                            <td style="padding: 0.22em 0.3em; font-weight: 600;">4</td>
+                            <td style="padding: 0.22em 0.3em;"><strong>Sub-agent tool</strong>(LLM 当 tool)</td>
+                            <td style="padding: 0.22em 0.3em; color: #5a6268;">启子 LLM 进程 / 子会话 · 归内置</td>
+                            <td style="padding: 0.22em 0.3em; color: #5a6268;">Claude Code Agent tool · OpenAI Assistants sub-agent</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid #dee2e6;">
+                            <td style="padding: 0.22em 0.3em; font-weight: 600;">5</td>
+                            <td style="padding: 0.22em 0.3em;"><strong>HTTP API tool</strong>(wrap REST)</td>
+                            <td style="padding: 0.22em 0.3em; color: #5a6268;">远程 SaaS API · 归内联 or MCP</td>
+                            <td style="padding: 0.22em 0.3em; color: #5a6268;">Bing Search · Tavily · OpenWeatherMap · Slack API</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid #dee2e6;">
+                            <td style="padding: 0.22em 0.3em; font-weight: 600;">6</td>
+                            <td style="padding: 0.22em 0.3em;"><strong>Plugin tool</strong>(插件系统)</td>
+                            <td style="padding: 0.22em 0.3em; color: #5a6268;">插件代码 · 同/子进程 · 归 MCP or 内置</td>
+                            <td style="padding: 0.22em 0.3em; color: #5a6268;">Claude Code plugins · Cursor MCP servers · Cline tools</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 0.22em 0.3em; font-weight: 600;">7</td>
+                            <td style="padding: 0.22em 0.3em;"><strong>Computer Use</strong>(Anthropic 特殊)</td>
+                            <td style="padding: 0.22em 0.3em; color: #5a6268;">操作鼠标/键盘/截图 · 归内置</td>
+                            <td style="padding: 0.22em 0.3em; color: #5a6268;">Anthropic computer_20240117 · OpenAI Operator</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Slide 36: 附录 3 · Skill 底层揭秘 -->
+        <div class="slide">
+            <div style="position: absolute; top: 30px; right: 30px; padding: 6px 14px; background: rgba(149,165,166,0.85); color: white; font-size: 0.85em; font-weight: 600; border-radius: 20px; letter-spacing: 0.04em; z-index: 1500;">📎 附录 3</div>
+            <h2>Skill 底层揭秘 · 两阶段 lazy load</h2>
+
+            <div style="background: #f8f9fa; border-radius: 8px; padding: 0.9em 1.4em; margin-bottom: 0.8em; border-left: 4px solid #ff9800;">
+                <p style="font-weight: 700; margin: 0 0 0.4em 0; font-size: 0.95em;">① Skill 就是人写的 markdown 文件</p>
+                <p style="font-size: 0.85em; color: #5a6268; margin: 0 0 0.5em 0;">每个 skill 一个文件夹,主文档是 <code>SKILL.md</code>,frontmatter 标 name / description / when-to-use · 模型在索引阶段靠这段判断"要不要装载"</p>
+                <pre style="margin: 0; font-size: 0.74em; line-height: 1.5; background: transparent; color: #2c3e50; white-space: pre-wrap;">~/.claude/skills/&lt;name&gt;/SKILL.md       ← 用户机器 · Anthropic 默认 / 字节 lark-cli 等都装这
+node_modules/openclaw/skills/&lt;name&gt;/SKILL.md   ← OpenClaw 自带 22 个
+
+PPT 第 20 页那 22 个 = OpenClaw 自带
+(browser-automation · taskflow · obsidian · weather · meme-maker · peekaboo · clawhub ...)</pre>
+            </div>
+
+            <div style="background: #f8f9fa; border-radius: 8px; padding: 0.9em 1.4em; margin-bottom: 0.8em;">
+                <p style="font-weight: 700; margin: 0 0 0.5em 0; font-size: 0.95em;">② 为什么 Skill 必须两阶段?—— 体积差距决定策略</p>
+                <table style="width: 100%; font-size: 0.85em; border-collapse: collapse;">
+                    <thead>
+                        <tr style="border-bottom: 2px solid #0070F3; color: #0070F3;">
+                            <th style="text-align: left; padding: 0.4em 0;">类型</th>
+                            <th style="text-align: left;">每个多大</th>
+                            <th style="text-align: left;">22 个全注入</th>
+                            <th style="text-align: left;">策略</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr style="border-bottom: 1px solid #dee2e6;">
+                            <td style="padding: 0.4em 0;"><strong>Skill 索引</strong>(frontmatter)</td>
+                            <td>~300 字符</td>
+                            <td style="color: #00a86b;">~6.7K 字符(扛得住)</td>
+                            <td style="color: #00a86b;">一次性铺给模型</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 0.4em 0;"><strong>Skill 完整内容</strong></td>
+                            <td>几千 ~ 几万字符</td>
+                            <td style="color: #c0392b; font-weight: 700;">单个就可能上万 token</td>
+                            <td style="color: #c0392b;">激活后才加载</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.8em;">
+                <div style="background: #e8f5e9; border-radius: 8px; padding: 0.8em 1em; border-left: 4px solid #00a86b;">
+                    <p style="font-weight: 700; margin: 0 0 0.4em 0; font-size: 0.9em;">③ Tool 路径 · 2 轮 LLM</p>
+                    <pre style="margin: 0; font-size: 0.74em; line-height: 1.5; background: transparent; color: #2c3e50; white-space: pre-wrap;">轮 1: 看 tool schema → tool_use
+      harness 执行 → tool_result
+轮 2: 看 result → 出文本</pre>
+                </div>
+                <div style="background: #fff3cd; border-radius: 8px; padding: 0.8em 1em; border-left: 4px solid #ff9800;">
+                    <p style="font-weight: 700; margin: 0 0 0.4em 0; font-size: 0.9em;">③ Skill 路径 · 3 轮 LLM</p>
+                    <pre style="margin: 0; font-size: 0.74em; line-height: 1.5; background: transparent; color: #2c3e50; white-space: pre-wrap;">轮 1: 看 22 个 skill 索引 → 调 Skill tool
+      harness 加载完整 SKILL.md
+轮 2: 看 skill 指导 → tool_use(实际工具)
+轮 3: 看 result → 出文本</pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- Slide 37: 附录 4 · 何时用 Tool / 何时用 Skill -->
+        <div class="slide">
+            <div style="position: absolute; top: 30px; right: 30px; padding: 6px 14px; background: rgba(149,165,166,0.85); color: white; font-size: 0.85em; font-weight: 600; border-radius: 20px; letter-spacing: 0.04em; z-index: 1500;">📎 附录 4</div>
+            <h2>何时用 Tool / 何时用 Skill</h2>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1em; margin-bottom: 0.8em;">
+                <div style="background: #e8f5e9; border-radius: 8px; padding: 0.9em 1.2em; border-left: 4px solid #00a86b;">
+                    <p style="font-weight: 700; margin: 0 0 0.4em 0; font-size: 0.95em; color: #00a86b;">✅ Tool 够用 · 不需要 Skill</p>
+                    <p style="font-size: 0.85em; color: #5a6268; margin: 0 0 0.5em 0;"><strong>探索式任务</strong> · 多路径 · 数据驱动</p>
+                    <ul style="font-size: 0.85em; margin: 0; padding-left: 1.2em; color: #2c3e50;">
+                        <li><strong>排障</strong>(ping / tracert / bgp / traffic / alarm 自由组合)</li>
+                        <li><strong>查询</strong>(值班 / 工单 / 历史记录)</li>
+                        <li><strong>数据分析</strong>(读多源数据 → 推理 → 出结论)</li>
+                    </ul>
+                    <p style="font-size: 0.8em; color: #7f8c8d; margin: 0.5em 0 0 0;">前提:tool description 写清楚 + 命名自描述</p>
+                </div>
+                <div style="background: #fff3cd; border-radius: 8px; padding: 0.9em 1.2em; border-left: 4px solid #ff9800;">
+                    <p style="font-weight: 700; margin: 0 0 0.4em 0; font-size: 0.95em; color: #ff9800;">⚠️ Skill 必要的 3 种场景</p>
+                    <ul style="font-size: 0.85em; margin: 0; padding-left: 1.2em; color: #2c3e50;">
+                        <li><strong>新工具体系约定</strong>(模型默认不知道,如 obsidian wikilink 语法)</li>
+                        <li><strong>严格规则流程</strong>(必须固定 N 步,审计 / 合规)</li>
+                        <li><strong>特殊输出格式</strong>(必须按某个模板)</li>
+                    </ul>
+                    <p style="font-size: 0.8em; color: #7f8c8d; margin: 0.5em 0 0 0;">本质 = 注入"模型不知道的领域知识"</p>
+                </div>
+            </div>
+
+            <div style="background: #fdecea; border-radius: 8px; padding: 0.8em 1.4em; margin-bottom: 0.8em; border-left: 4px solid #c0392b;">
+                <p style="font-weight: 700; margin: 0 0 0.4em 0; font-size: 0.95em; color: #c0392b;">⚠️ Skill 的隐藏炸弹 · 会过时 · 模型不会自我修正</p>
+                <p style="font-size: 0.85em; color: #2c3e50; margin: 0;">SKILL.md 是 <strong>系统级硬偏置</strong> · 模型默认信任 · 工具升级 / 参数变了 → skill 没跟上 → 模型按过时手册硬做,<strong>通常不会跳出</strong>。维护成本 = 持续盯着工具升级改文档 = <strong>写 skill 等于把"教 AI"的体力活揽到自己头上</strong>。</p>
+            </div>
+
+            <div style="background: #e3f2fd; border-radius: 8px; padding: 0.9em 1.4em; border-left: 4px solid #0070F3;">
+                <p style="font-weight: 700; margin: 0 0 0.4em 0; font-size: 0.95em;">🎯 我们的选择:claudesdkagent <strong style="color: #0070F3;">0 skill</strong></p>
+                <p style="font-size: 0.85em; color: #2c3e50; margin: 0 0 0.5em 0;">所有视图(/pz 42 个 / /zb 5 个 / chitchat 0 个)都是 <strong>纯 tool 组合</strong>,没用任何 skill。网络运维场景 = 探索式排障为主,tool 体系 + 视图分流 + 模型自由组合就够。</p>
+                <p style="font-size: 0.95em; color: #0070F3; margin: 0.6em 0 0 0; font-weight: 700; text-align: center;">"工具体系够好 + 描述写清楚 = 模型自己拼"<br><span style="font-size: 0.82em; color: #5a6268; font-weight: 400;">Skill 是给"模型不知道的领域"用的,不是给"你想偷懒不教模型"用的(恰恰相反 —— 写 skill 等于揽下教 AI 的活)</span></p>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="slide-number">
+        <span id="current">27</span> / <span id="total">40</span>
+    </div>
+
+    <div class="progress">
+        <div class="progress-bar" id="progressBar" style="width: 67.5%;"></div>
+    </div>
+
+    <div id="partBadge" style="position: fixed; top: 30px; left: 30px; padding: 6px 14px; background: rgba(102, 126, 234, 0.92); color: white; font-size: 0.85em; font-weight: 600; border-radius: 20px; box-shadow: rgba(0, 0, 0, 0.15) 0px 2px 8px; z-index: 1500; letter-spacing: 0.04em; display: block;">Part 3 · 5 条经验</div>
+
+    <div class="goto-box">
+        <span>跳到</span>
+        <input type="number" id="gotoInput" min="1" placeholder="页" onkeydown="if(event.key==='Enter') gotoPage()" max="40">
+        <span id="totalPages">/ 40</span>
+        <button onclick="gotoPage()">Go</button>
+    </div>
+
+    <div class="controls">
+        <button onclick="prevSlide()">← 上一页</button>
+        <button onclick="nextSlide()">下一页 →</button>
+        <button id="editBtn" onclick="toggleEdit()" style="background: rgba(255,193,7,0.95);">✏️ 编辑</button>
+        <button id="saveBtn" onclick="exportEdits()" style="background: rgba(40,167,69,0.95); color: white; display: none;">💾 导出 HTML</button>
+    </div>
+
+    <div id="editTip" style="display:none; position: fixed; top: 20px; left: 50%; transform: translateX(-50%); background: #ffc107; color: #333; padding: 10px 20px; border-radius: 8px; font-size: 1.1em; box-shadow: 0 4px 12px rgba(0,0,0,0.2); z-index: 2000;">
+        ✏️ 编辑模式 · 直接点文字修改 · 改完点「💾 导出 HTML」保存 · F11 退出全屏先<br>
+        <span style="font-size: 0.85em;">⚠️ 编辑只在浏览器里 · 必须导出保存到文件 · 否则刷新就丢</span>
+    </div>
+
+    <script>
+        let currentSlide = 0;
+        const slides = document.querySelectorAll('.slide');
+        const totalSlides = slides.length;
+
+        document.getElementById('total').textContent = totalSlides;
+        document.getElementById('totalPages').textContent = '/ ' + totalSlides;
+        document.getElementById('gotoInput').max = totalSlides;
+
+        // Part 边界(0-indexed slide):3-8 = Part 1,9-25 = Part 2,26-31 = Part 3
+        // 封面/目录/开场互动/总结/未来/Q&A/附录 不显示 badge
+        function partLabelFor(idx) {
+            if (idx >= 3 && idx <= 8) return 'Part 1 · 为什么自建';
+            if (idx >= 9 && idx <= 25) return 'Part 2 · 怎么做的';
+            if (idx >= 26 && idx <= 31) return 'Part 3 · 5 条经验';
+            return null;
+        }
+
+        function showSlide(n) {
+            // 翻页前自动暂停视频(防之前播过的视频在后台继续响) · 退出全屏
+            const oldV = document.getElementById('agent-sdk-video');
+            if (oldV && !oldV.paused) oldV.pause();
+            if (document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+
+            slides[currentSlide].classList.remove('active');
+            currentSlide = (n + totalSlides) % totalSlides;
+            slides[currentSlide].classList.add('active');
+
+            document.getElementById('current').textContent = currentSlide + 1;
+            document.getElementById('progressBar').style.width =
+                ((currentSlide + 1) / totalSlides * 100) + '%';
+
+            // Part badge 同步
+            const badge = document.getElementById('partBadge');
+            const label = partLabelFor(currentSlide);
+            if (label) { badge.textContent = label; badge.style.display = 'block'; }
+            else { badge.style.display = 'none'; }
+
+            // 持久化:记住当前页 · 刷新后回到这一页
+            try { localStorage.setItem('ppt_currentSlide', String(currentSlide)); } catch(e) {}
+        }
+
+        // 启动时恢复上次的页
+        try {
+            const saved = parseInt(localStorage.getItem('ppt_currentSlide') || '0', 10);
+            if (saved > 0 && saved < totalSlides) {
+                slides[0].classList.remove('active');
+                currentSlide = saved;
+                slides[currentSlide].classList.add('active');
+                document.getElementById('current').textContent = currentSlide + 1;
+                document.getElementById('progressBar').style.width =
+                    ((currentSlide + 1) / totalSlides * 100) + '%';
+            }
+            // 启动时也同步一次 Part badge
+            const badge = document.getElementById('partBadge');
+            const label = partLabelFor(currentSlide);
+            if (label) { badge.textContent = label; badge.style.display = 'block'; }
+        } catch(e) {}
+
+        function gotoPage() {
+            const input = document.getElementById('gotoInput');
+            const n = parseInt(input.value, 10);
+            if (!isNaN(n) && n >= 1 && n <= totalSlides) {
+                showSlide(n - 1);
+                input.value = '';
+                input.blur();
+            }
+        }
+
+        function nextSlide() {
+            showSlide(currentSlide + 1);
+        }
+
+        function prevSlide() {
+            showSlide(currentSlide - 1);
+        }
+
+        // 键盘控制(编辑模式下禁用)
+        document.addEventListener('keydown', (e) => {
+            if (editMode) return;  // 编辑时不拦键盘 · 让用户输入
+            if (e.key === ' ') {
+                // 视频页 + video 元素存在 → 空格归视频 play/pause(不翻页)
+                const v = document.getElementById('agent-sdk-video');
+                const active = document.querySelector('.slide.active');
+                if (v && active && active.contains(v)) {
+                    e.preventDefault();
+                    if (v.paused) v.play().catch(()=>{}); else v.pause();
+                    return;
+                }
+                e.preventDefault();
+                nextSlide();
+            } else if (e.key === 'ArrowRight') {
+                e.preventDefault();
+                nextSlide();
+            } else if (e.key === 'ArrowLeft') {
+                e.preventDefault();
+                prevSlide();
+            } else if (e.key === 'Home') {
+                e.preventDefault();
+                showSlide(0);
+            } else if (e.key === 'End') {
+                e.preventDefault();
+                showSlide(totalSlides - 1);
+            }
+        });
+
+        // ===== 编辑模式 =====
+        let editMode = false;
+        function toggleEdit() {
+            editMode = !editMode;
+            const slides = document.querySelectorAll('.slide');
+            const editBtn = document.getElementById('editBtn');
+            const saveBtn = document.getElementById('saveBtn');
+            const tip = document.getElementById('editTip');
+
+            slides.forEach(s => {
+                s.contentEditable = editMode ? 'true' : 'false';
+                s.style.outline = editMode ? '3px dashed #ffc107' : 'none';
+                s.spellcheck = false;
+            });
+
+            if (editMode) {
+                editBtn.innerHTML = '🔒 退出编辑';
+                editBtn.style.background = 'rgba(220,53,69,0.95)';
+                editBtn.style.color = 'white';
+                saveBtn.style.display = 'inline-block';
+                tip.style.display = 'block';
+                setTimeout(() => { tip.style.display = 'none'; }, 8000);
+            } else {
+                editBtn.innerHTML = '✏️ 编辑';
+                editBtn.style.background = 'rgba(255,193,7,0.95)';
+                editBtn.style.color = '#333';
+                saveBtn.style.display = 'none';
+                tip.style.display = 'none';
+            }
+        }
+
+        function exportEdits() {
+            // 序列化前在 DOM 层把编辑痕迹清干净(不要用字符串正则去删,
+            // 否则会把脚本里它自己的正则字面量也删掉 → 脚本语法错误 → 翻页全死)
+            const slides = document.querySelectorAll('.slide');
+            slides.forEach(s => {
+                s.removeAttribute('contenteditable');
+                s.removeAttribute('spellcheck');
+                s.style.removeProperty('outline');
+                if (!s.getAttribute('style')) s.removeAttribute('style');
+            });
+            // 复位编辑 UI · 让导出文件打开时是干净的浏览态
+            const editBtn = document.getElementById('editBtn');
+            const saveBtn = document.getElementById('saveBtn');
+            const tip = document.getElementById('editTip');
+            if (editBtn) { editBtn.innerHTML = '✏️ 编辑'; editBtn.setAttribute('style', 'background: rgba(255,193,7,0.95);'); }
+            if (saveBtn) { saveBtn.setAttribute('style', 'background: rgba(40,167,69,0.95); color: white; display: none;'); }
+            if (tip) tip.setAttribute('style', 'display:none; position: fixed; top: 20px; left: 50%; transform: translateX(-50%); background: #ffc107; color: #333; padding: 10px 20px; border-radius: 8px; font-size: 1.1em; box-shadow: 0 4px 12px rgba(0,0,0,0.2); z-index: 2000;');
+            // 取整个 document 的 HTML(已在 DOM 层清干净 · 不再做字符串替换)
+            const html = '<!DOCTYPE html>\n<html lang="zh-CN">\n' +
+                document.documentElement.innerHTML
+                + '\n</html>';
+            // 下载
+            const blob = new Blob([html], {type: 'text/html;charset=utf-8'});
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = '部门agent开发经验分享_edited_' + new Date().toISOString().slice(0,19).replace(/[:T]/g,'-') + '.html';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            // 恢复编辑模式状态
+            slides.forEach(s => { s.contentEditable = 'true'; });
+            alert('✅ 已导出到下载文件夹 · 用导出的文件替换原文件即可');
+        }
+
+        // 触摸滑动支持(横向 + 纵向都能翻页)
+        let touchStartX = 0, touchStartY = 0;
+
+        document.addEventListener('touchstart', (e) => {
+            touchStartX = e.changedTouches[0].screenX;
+            touchStartY = e.changedTouches[0].screenY;
+        });
+
+        document.addEventListener('touchend', (e) => {
+            if (editMode) return;
+            const dx = e.changedTouches[0].screenX - touchStartX;
+            const dy = e.changedTouches[0].screenY - touchStartY;
+            if (Math.abs(dx) > Math.abs(dy)) {
+                // 横向为主
+                if (dx < -50) nextSlide();
+                if (dx > 50) prevSlide();
+            } else {
+                // 纵向为主:上滑(dy<0)→下一页 · 下滑(dy>0)→上一页
+                if (dy < -50) nextSlide();
+                if (dy > 50) prevSlide();
+            }
+        });
+
+        // 自定义双击检测翻页(2026-06-09 改):浏览器原生 dblclick 容易吃丢 · 自己用 mousedown 间隔判
+        // 左键双击 → 下一页 · 右键双击 → 上一页 · 单击不翻页(防误触)
+        // 排除控制条按钮 / 输入框 / 超链接 / 跳页输入 / 视频卡
+        // 选中文字时不翻页 · 允许用户复制
+        const _dbl = { lastBtn: -1, lastTime: 0, WINDOW: 400 };  // ms
+        function _shouldIgnore(e) {
+            if (editMode) return true;
+            if (e.target.closest('button, input, a, .controls, .goto-box, .progress, .video-card, video')) return true;
+            const sel = window.getSelection();
+            if (sel && sel.toString().length > 0) return true;
+            return false;
+        }
+        document.addEventListener('mousedown', (e) => {
+            if (_shouldIgnore(e)) return;
+            const now = Date.now();
+            if (e.button === _dbl.lastBtn && (now - _dbl.lastTime) <= _dbl.WINDOW) {
+                if (e.button === 0) nextSlide();      // 左键双击 → 下一页
+                else if (e.button === 2) prevSlide(); // 右键双击 → 上一页
+                _dbl.lastBtn = -1;
+                _dbl.lastTime = 0;
+            } else {
+                _dbl.lastBtn = e.button;
+                _dbl.lastTime = now;
+            }
+        });
+        // 右键单击的浏览器默认菜单一律阻止(否则会盖住 PPT)· 但不在此触发翻页
+        document.addEventListener('contextmenu', (e) => {
+            if (_shouldIgnore(e)) return;
+            e.preventDefault();
+        });
+
+        // OpenClaw 版本发布数据(2026-04-01 ~ 2026-05-31 · 按周聚合)
+        // 数据源:github.com/openclaw/openclaw/releases
+        let releaseChartInstance = null;
+        function renderReleaseChart() {
+            const ctx = document.getElementById('releaseChart');
+            if (!ctx || typeof Chart === 'undefined' || releaseChartInstance) return;
+            releaseChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['4/1-4/7', '4/8-4/14', '4/15-4/21', '4/22-4/28', '4/29-5/5', '5/6-5/12', '5/13-5/19', '5/20-5/26', '5/27-5/31'],
+                    datasets: [{
+                        label: 'OpenClaw 每周发布版本数',
+                        data: [5, 8, 10, 12, 8, 6, 10, 8, 9],
+                        backgroundColor: 'rgba(231, 76, 60, 0.7)',
+                        borderColor: 'rgba(231, 76, 60, 1)',
+                        borderWidth: 2
+                    }, {
+                        label: '行业健康水平(每周 1-2 个)',
+                        data: [1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5],
+                        type: 'line',
+                        borderColor: 'rgba(46, 204, 113, 0.9)',
+                        backgroundColor: 'rgba(46, 204, 113, 0.1)',
+                        borderWidth: 3,
+                        borderDash: [8, 4],
+                        pointRadius: 0,
+                        fill: false
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: { font: { size: 14 } }
+                        },
+                        title: {
+                            display: true,
+                            text: '过去 2 个月 OpenClaw 版本发布频次',
+                            font: { size: 16, weight: 'bold' }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: { display: true, text: '版本数(含 beta)', font: { size: 13 } },
+                            ticks: { font: { size: 12 } }
+                        },
+                        x: {
+                            title: { display: true, text: '周', font: { size: 13 } },
+                            ticks: { font: { size: 11 } }
+                        }
+                    }
+                }
+            });
+        }
+
+        // 当切到 slide 4(问题 1)时画图
+        const originalShowSlide = showSlide;
+        showSlide = function(n) {
+            originalShowSlide(n);
+            if (currentSlide === 3) {  // slide 4(下标 3)
+                setTimeout(renderReleaseChart, 100);
+            }
+        };
+        // 初始化时如果就在 slide 4 · 也画
+        if (currentSlide === 3) {
+            setTimeout(renderReleaseChart, 200);
+        }
+
+        // Claude Agent SDK 视频播放 · 点击 thumbnail 切换为 native video
+        // 2026-06-09 v2:vtt 字幕 inline 解析 · 自渲染叠加(file:// 下 <track> 被 CORS 拒载 · 字号也比原生大,演讲场景看得清)
+        function playAgentSdkVideo() {
+            const card = document.getElementById('agent-sdk-video-card');
+            if (!card) return;
+            const videoSrc = 'reference/Claude Agent SDK 介绍片段/Claude Agent SDK 介绍片段.mp4';
+            const vttRaw = (document.getElementById('agent-sdk-zh-vtt') || {}).textContent || '';
+            const cues = parseVtt(vttRaw);
+            card.innerHTML = `
+                <div class="video-thumb" id="agent-sdk-thumb" style="cursor: default;">
+                    <video id="agent-sdk-video" controls controlsList="nofullscreen" preload="metadata" style="display:block;">
+                        <source src="${encodeURI(videoSrc)}" type="video/mp4">
+                    </video>
+                    <div class="video-subtitle" id="agent-sdk-sub"></div>
+                    <button class="video-fs-btn" id="agent-sdk-fs" title="全屏(字幕同步)">
+                        <svg viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>
+                    </button>
+                    <div id="agent-sdk-video-err" style="display:none; position:absolute; inset:0; background:rgba(0,0,0,0.85); color:#fff; padding:2em; text-align:center; align-items:center; justify-content:center; flex-direction:column;">
+                        <p style="font-size:1.4em; margin-bottom:1em;">⚠️ 浏览器无法播放本地视频</p>
+                        <p style="font-size:1em; opacity:0.85;">请用下方「IINA 播放」或「YouTube 链接」</p>
+                    </div>
+                </div>
+            `;
+            const v = document.getElementById('agent-sdk-video');
+            const sub = document.getElementById('agent-sdk-sub');
+            const err = document.getElementById('agent-sdk-video-err');
+            const thumb = document.getElementById('agent-sdk-thumb');
+            const fsBtn = document.getElementById('agent-sdk-fs');
+            v.addEventListener('error', () => {
+                console.error('[agent-sdk video] load error:', v.error);
+                err.style.display = 'flex';
+            });
+            // 字幕同步:timeupdate 每秒 ~4 次 · 二分查找当前 cue
+            v.addEventListener('timeupdate', () => {
+                const t = v.currentTime;
+                const cue = cues.find(c => t >= c.start && t < c.end);
+                sub.textContent = cue ? cue.text : '';
+            });
+            // 自定义全屏:全屏 .video-thumb 容器(字幕跟着进全屏)
+            fsBtn.addEventListener('click', () => {
+                if (document.fullscreenElement) {
+                    document.exitFullscreen();
+                } else {
+                    thumb.requestFullscreen().catch(e => console.error('[fs] err:', e));
+                }
+            });
+            // 兜底:如果用户用键盘 f 键或别的方式让 video 自己全屏 · 拦截改全屏父容器
+            v.addEventListener('webkitbeginfullscreen', (e) => {
+                e.preventDefault();
+                thumb.requestFullscreen();
+            });
+            v.play().catch(e => {
+                console.error('[agent-sdk video] play() rejected:', e);
+                err.style.display = 'flex';
+            });
+        }
+
+        // 简版 WEBVTT 解析:返回 [{start, end, text}]
+        function parseVtt(raw) {
+            const cues = [];
+            const blocks = raw.replace(/\r/g, '').split(/\n\s*\n/);
+            for (const block of blocks) {
+                const lines = block.split('\n').filter(l => l.trim().length > 0);
+                const tIdx = lines.findIndex(l => l.includes('-->'));
+                if (tIdx === -1) continue;
+                const m = lines[tIdx].match(/(\d+):(\d+):(\d+)\.(\d+)\s*-->\s*(\d+):(\d+):(\d+)\.(\d+)/);
+                if (!m) continue;
+                const sec = (h, mn, s, ms) => (+h) * 3600 + (+mn) * 60 + (+s) + (+ms) / 1000;
+                const start = sec(m[1], m[2], m[3], m[4]);
+                const end   = sec(m[5], m[6], m[7], m[8]);
+                const text = lines.slice(tIdx + 1).join('\n');
+                if (text) cues.push({ start, end, text });
+            }
+            return cues;
+        }
+    </script>
+
+
+
+
+
+
+    <!-- demo 兜底视频播放器 · 翻车救命 · 默认隐藏 · 点徽章触发 -->
+    <video id="demo-fallback-player" style="display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 9999; background: #000;" controls=""></video>
+    <script>
+        function playDemo(src) {
+            var p = document.getElementById('demo-fallback-player');
+            p.src = src;
+            p.style.display = 'block';
+            p.play();
+            if (p.requestFullscreen) p.requestFullscreen();
+            else if (p.webkitRequestFullscreen) p.webkitRequestFullscreen();
+        }
+        // 退出全屏自动隐藏 + 暂停
+        document.addEventListener('fullscreenchange', function() {
+            if (!document.fullscreenElement) {
+                var p = document.getElementById('demo-fallback-player');
+                if (p && p.style.display === 'block') {
+                    p.pause();
+                    p.style.display = 'none';
+                    p.src = '';
+                }
+            }
+        });
+        document.addEventListener('webkitfullscreenchange', function() {
+            if (!document.webkitFullscreenElement) {
+                var p = document.getElementById('demo-fallback-player');
+                if (p && p.style.display === 'block') {
+                    p.pause();
+                    p.style.display = 'none';
+                    p.src = '';
+                }
+            }
+        });
+    </script>
+
+</body>
+</html>
